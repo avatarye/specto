@@ -6,6 +6,7 @@ under ``missing`` with its cause, never guessed by stripping prefixes and never 
 from __future__ import annotations
 
 import math
+import os
 from pathlib import Path
 
 import pytest
@@ -809,6 +810,23 @@ def test_a_symlink_loop_in_the_project_is_walked_once(tmp_path: Path):
     assert res.find_package("arm_description") == (pkg.resolve(), "package.xml")
 
 
+@pytest.mark.skipif(os.name == "nt", reason="POSIX file names")
+def test_a_colon_is_an_ordinary_name_character_on_posix(tmp_path: Path):
+    """POSIX file systems have no alternate data streams: ``secret.txt:x.png`` is a file
+    of that very name beside secret.txt, never a part of it, so the guard lets the name
+    through (``pathguard``: the stream refusal is Windows') and only that file is served."""
+    from specto_readers.urdf import servable
+
+    secret = write(tmp_path / "secret.txt", "secret")
+    colon = Path(f"{secret}:x.png")
+    assert servable(colon, TEXTURE_EXTS) == "not found"  # nothing of secret.txt is reached
+    colon.write_bytes(b"its own bytes")
+    assert servable(colon, TEXTURE_EXTS) is None
+    assert secret.read_text() == "secret" and colon.read_bytes() == b"its own bytes"
+    assert servable(secret, TEXTURE_EXTS) == "type .txt is not served"
+
+
+@pytest.mark.skipif(os.name != "nt", reason="NTFS stream names")
 def test_a_windows_stream_name_is_never_served(tmp_path: Path):
     """``secret.txt:x.png`` names an NTFS alternate data stream of secret.txt; its
     suffix looks like an image, but a name with ':' after the drive is refused."""
@@ -857,7 +875,7 @@ def _no_filesystem(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     return calls
 
 
-@pytest.mark.skipif(__import__("os").name != "nt", reason="Windows path forms")
+@pytest.mark.skipif(os.name != "nt", reason="Windows path forms")
 @pytest.mark.parametrize(
     ("uri", "cause"),
     [
@@ -892,7 +910,7 @@ def test_a_network_or_device_reference_never_touches_the_filesystem(
     assert calls == []
 
 
-@pytest.mark.skipif(__import__("os").name != "nt", reason="Windows path forms")
+@pytest.mark.skipif(os.name != "nt", reason="Windows path forms")
 def test_network_package_paths_are_never_searched(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     urdf = write(tmp_path / "arm.urdf", ARM)
     res = PackageResolver(
@@ -936,8 +954,34 @@ def test_package_paths_never_take_an_absolute_path_inside(tmp_path: Path):
     res = PackageResolver(urdf, environ={})
     hit = res.resolve(f"package://arm_description/{elsewhere}")
     assert hit.path is None and hit.cause.startswith("not in package")
-    hit = res.resolve("package://arm_description//etc/x")  # a rooted path: never read
-    assert hit.path is None and hit.cause.endswith("is never read")
+    # a rooted path with no drive: on Windows no path form the guard accepts, refused by
+    # its text; on POSIX it is the absolute path above again, outside the package
+    hit = res.resolve("package://arm_description//etc/x")
+    assert hit.path is None
+    if os.name == "nt":
+        assert hit.cause.endswith("is never read")
+    else:
+        assert hit.cause.startswith("not in package")
+
+
+def test_a_rooted_path_in_a_package_reference_is_never_looked_for(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """Whatever the platform calls ``package://pkg//etc/x``, nothing asks the disk for it."""
+    pkg = package(tmp_path / "ws" / "arm_description", "arm_description")
+    urdf = write(pkg / "urdf" / "arm.urdf", ARM)
+    res = PackageResolver(urdf, environ={})
+    assert res.find_package("arm_description") is not None  # the search is done before the spy
+    asked: list[str] = []
+    real = Path.stat
+
+    def spy(self, *a, **k):
+        asked.append(str(self))
+        return real(self, *a, **k)
+
+    monkeypatch.setattr(Path, "stat", spy)
+    hit = res.resolve("package://arm_description//etc/x")
+    assert hit.path is None and not [p for p in asked if p.replace("\\", "/").endswith("etc/x")]
 
 
 def test_references_past_the_cap_are_listed_missing(
