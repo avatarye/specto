@@ -4,11 +4,13 @@ One robot at a time in a Babylon.js page (``web/urdf/index.html``, SPEC-43.2) be
 3d view's, which does the forward kinematics; this host is the Python half of ADR
 0029's host and page contract:
 
-- ``data`` in: the robots its intaker delivered (``.urdf`` items); the picked one (a
-  selection's key, else ``params.selected``, else the first) is parsed on the job
+- ``data`` in: the robots its intaker delivered (``.urdf`` items, and ``.xml`` items,
+  which are MuJoCo's MJCF when their root element is ``<mujoco>``, ADR 0035); the picked
+  one (a selection's key, else ``params.selected``, else the first) is parsed on the job
   manager (``specto_readers.urdf.build_robot``: the standard library's XML parser plus
-  Specto's ``package://`` resolver, with ``params.package_paths`` first), and the footer
-  steps through the rest (``hosts.stepping``);
+  Specto's ``package://`` resolver, with ``params.package_paths`` first; it tells the
+  format by the root element), and the footer steps through the rest
+  (``hosts.stepping``);
 - the meshes are served by the items host as extra roles of the robot's item
   (``specto://items/<link>/<key>/m<n>/<file name>``: the name ends the URL so an OBJ's
   ``.mtl`` and textures resolve next to it), under the link that delivered the robot,
@@ -87,16 +89,17 @@ URDF_MANIFEST = ViewManifest(
     type="urdf",
     label="URDF",
     host="web",
-    doc="One robot (.urdf), read-only; pose it by params.joints. Meshes resolve by "
-    "params.package_paths, then package.xml, ROS_PACKAGE_PATH, AMENT_PREFIX_PATH; a "
-    "missing one is a placeholder, health warn, in snap.",
+    doc="One robot (.urdf, or MuJoCo MJCF .xml), read-only; pose it by params.joints. "
+    "Meshes resolve by params.package_paths, then package.xml, ROS_PACKAGE_PATH, "
+    "AMENT_PREFIX_PATH (MJCF: its meshdir, in the project); a missing one is a "
+    "placeholder, health warn, in snap.",
     guide="Shows the picked item (or the first; params.selected is its key) and steps "
     "through the rest; never edit the URDF. A click selects a link: <item key>#<link name> "
     "on selection, the link's or joint's properties on content; the camera port is shared "
     "with the 3d view. "
     "camera_mode orbit: left-drag orbits the pivot, right-drag and the wheel dolly toward "
     "it. The environment is one of the 3d view's HDRIs; none keeps the default lights.",
-    accepts=["urdf"],
+    accepts=["urdf", "mjcf"],
     cost=ViewCost(web_views=1, viewports3d=1),
     defaults={
         "joints": {},
@@ -192,7 +195,9 @@ URDF_PLUGIN = PluginManifest(name="app-urdf", version="0.1.0", views=[URDF_MANIF
 
 
 def urdf_part(item: Item) -> str | None:
-    return item.parts.get(".urdf")
+    """The item's robot description: its ``.urdf`` part, else its ``.xml`` part (an MJCF
+    when its root element says so; the parse tells)."""
+    return item.parts.get(".urdf") or item.parts.get(".xml")
 
 
 @dataclass(frozen=True)
@@ -458,7 +463,8 @@ class UrdfHost(Stepping, WebViewHost):
         self._job = None
         if job.state != "done" or not isinstance(job.result, dict):
             first = (job.error or job.state).splitlines()[0]
-            self.error = first.split(": ", 1)[1] if first.startswith("UrdfError: ") else first
+            named = first.startswith(("UrdfError: ", "MjcfError: "))
+            self.error = first.split(": ", 1)[1] if named else first
             self._send_model()
             self.set_health("error", self.error)
             return
@@ -568,6 +574,7 @@ class UrdfHost(Stepping, WebViewHost):
             f"{n_joints} joint{'s' if n_joints != 1 else ''}"
         )
         notes = missing_notes(model["missing"])
+        notes.extend(self.robot.get("notes") or [])  # what an MJCF holds that is not shown
         notes.extend(count_notes((self.loaded or {}).get("failed") or [], "unreadable", "error"))
         _joints, _source, unknown = self.pose()
         if unknown:
@@ -761,6 +768,8 @@ class UrdfHost(Stepping, WebViewHost):
             "count": len(self.keys),
             "file": self.path,
             "robot": model.get("name"),
+            "format": (self.robot or {}).get("format"),
+            "notes": list((self.robot or {}).get("notes") or []),
             "error": self.error,
             "links": len(model.get("links", [])),
             "joints": len(model.get("joints", [])),

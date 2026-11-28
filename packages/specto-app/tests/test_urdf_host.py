@@ -164,7 +164,7 @@ def arm_key(host: UrdfHost) -> str:
 
 def test_the_manifest_is_a_viewer_of_urdf_with_the_3d_views_cost(engine: Engine):
     m = URDF_MANIFEST
-    assert m.type == "urdf" and m.host == "web" and m.accepts == ["urdf"]
+    assert m.type == "urdf" and m.host == "web" and m.accepts == ["urdf", "mjcf"]
     assert m.cost == ViewCost(web_views=1, viewports3d=1)
     props = m.state_schema["properties"]
     assert set(props) == {
@@ -507,7 +507,7 @@ def test_a_file_that_is_not_a_urdf_is_an_error_in_health(engine: Engine, tmp_pat
     host.bridge.send("step", json.dumps({"delta": 1}))
     host.flush()
     health = ctx.health_of("robo")
-    assert health["status"] == "error" and "not a URDF" in health["message"]
+    assert health["status"] == "error" and "neither a URDF" in health["message"]
     assert sink.last("model") == {
         "generation": host.generation,
         "model": None,

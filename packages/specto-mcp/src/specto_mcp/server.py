@@ -63,7 +63,8 @@ camera port (a follow link from a 3d view's camera) or params, never by running 
 that shows, the sky's controls in effect and the sky's fetch. Specto only views USD:
 never edit USD files.
 
-For a robot (.urdf) use one urdf view, a viewer fed like the usd view (screener ["@urdf"]).
+For a robot (.urdf, or MuJoCo MJCF: an .xml with a <mujoco> root, fed by naming the file)
+use one urdf view, a viewer fed like the usd view (screener ["@urdf"]).
 Pose it through params.joints ({joint name: value}, radians and metres); never edit the
 URDF. Meshes resolve through params.package_paths, then the nearest package.xml, then
 ROS_PACKAGE_PATH and AMENT_PREFIX_PATH; `snap` lists the missing ones with their causes."""

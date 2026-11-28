@@ -191,9 +191,12 @@ environment that shows (with environment_note when it is not the choice, or the 
 progress), the sky and hdri named and sky_controls in effect. Specto only views USD: never \
 edit USD files, and say so when asked to change a stage.
 
-For a robot description (.urdf), use one urdf view: a viewer for one robot at a time, \
-read-only, never the root view, fed like the usd view (screener ["@urdf"]); a double-click on \
-a .urdf opens one. Pose it through params.joints ({joint name: value}, radians and metres, \
+For a robot description (.urdf, or MuJoCo's MJCF: an .xml whose root is <mujoco>), use one \
+urdf view: a viewer for one robot at a time, read-only, never the root view, fed like the usd \
+view (screener ["@urdf"]; for an MJCF name the model file as the source, since "@mjcf" is \
+every .xml); a double-click on a .urdf or an MJCF opens one. An MJCF's joints take MuJoCo's \
+qpos, and its meshes resolve under its meshdir inside the project. \
+Pose it through params.joints ({joint name: value}, radians and metres, \
 clamped into the limits); never edit the URDF. Its meshes resolve through params.package_paths \
 ({package name: folder}, the folder holding a package.xml naming it, or a list of folders), \
 then the nearest package.xml, then ROS_PACKAGE_PATH and AMENT_PREFIX_PATH; a mesh not found \
