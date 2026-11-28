@@ -478,3 +478,76 @@ def test_the_status_bar_names_the_3d_keys_while_the_view_is_hovered():
     assert status_hint(info, hovered=True) == f"kobi: 3 items  ·  {keys}  ·  {GESTURES}"
     assert status_hint(info, hovered=False) == "kobi: 3 items"
     assert keys not in status_hint({**info, "type": "gallery"}, hovered=True)
+
+
+# -- placements (ADR 0034) -----------------------------------------------------------------
+def set_params(engine: Engine, params: dict) -> None:
+    engine.live.submit(edits={"views": {"kobi": {"params": params}}}, origin="agent:test")
+
+
+def test_a_pick_under_the_view_wide_z_up_hits_the_point_where_it_is_drawn(engine: Engine):
+    """up: z turns the scene's root -90 degrees about X, so cloud point 3, (3, 4, 2.5) in
+    its file, is drawn at (3, 2.5, -4). The page's ray is in world space; the hit and the
+    marker's position are where the point is drawn."""
+    submit_scene(engine)
+    set_params(engine, {"up": "z"})
+    _ctx, host = make_host(engine)
+    hit = host.pick_ray([3.0, 12.5, -4.0], [0.0, -1.0, 0.0], tolerance=0.01)
+    assert hit is not None and hit["item"] == "cloud" and hit["index"] == 3
+    assert hit["position"] == pytest.approx([3.0, 2.5, -4.0])
+    assert hit["distance"] == pytest.approx(10.0)
+    # the file's own coordinates are no longer where the point is
+    assert host.pick_ray([3.0, 4.0, 12.5], [0.0, 0.0, -1.0], tolerance=0.01) is None
+
+
+def test_a_pick_hits_a_placed_point_cloud_where_it_is_drawn(engine: Engine):
+    """A placement's up replaces the view's, then scale, rotation and position apply:
+    up +y (none), scale 2, a turn of 90 degrees about Y, then a move by (10, 0, 0) takes
+    (3, 4, 2.5) to (2 * 2.5 + 10, 2 * 4, -2 * 3) = (15, 8, -6)."""
+    submit_scene(engine)
+    set_params(
+        engine,
+        {
+            "up": "z",  # the view's default, replaced for the cloud by its own up
+            "placements": {
+                "cloud": {
+                    "up": "+y",
+                    "scale": [2, 2, 2],
+                    "rotation": [0, 90, 0],
+                    "position": [10, 0, 0],
+                }
+            },
+        },
+    )
+    _ctx, host = make_host(engine)
+    hit = host.pick_ray([15.0, 8.0, 14.0], [0.0, 0.0, -1.0], tolerance=0.01)
+    assert hit is not None and hit["item"] == "cloud" and hit["index"] == 3
+    assert hit["position"] == pytest.approx([15.0, 8.0, -6.0])
+    assert hit["distance"] == pytest.approx(20.0)
+
+
+def test_the_snap_lists_placements_whose_item_is_not_in_the_collection(engine: Engine):
+    submit_scene(engine)
+    set_params(
+        engine, {"placements": {"cloud": {"up": "-y"}, "gone.ply": {"rotation": [0, 0, 90]}}}
+    )
+    _ctx, host = make_host(engine)
+    snap = host.snapshot()
+    assert snap["placements"] == {"cloud": {"up": "-y"}, "gone.ply": {"rotation": [0, 0, 90]}}
+    assert snap["unused_placements"] == ["gone.ply"]
+
+
+def test_a_malformed_placement_falls_back_field_by_field(engine: Engine):
+    """Params are not validated against the state schema on submit (none are), so a
+    placement an agent got wrong must not break picking: each bad field falls back to
+    its default, the good ones still apply."""
+    submit_scene(engine)
+    set_params(
+        engine,
+        {"placements": {"cloud": {"up": "sideways", "rotation": [1, 2], "position": [0, 0, 5]}}},
+    )
+    _ctx, host = make_host(engine)
+    # up and rotation fall back (+y, no turn); the position still moves it up by 5 in z
+    hit = host.pick_ray([3.0, 4.0, 17.5], [0.0, 0.0, -1.0], tolerance=0.01)
+    assert hit is not None and hit["index"] == 3
+    assert hit["position"] == pytest.approx([3.0, 4.0, 7.5])

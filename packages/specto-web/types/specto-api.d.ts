@@ -400,6 +400,8 @@ step, nothing journaled). */
     mesh_unit?: "m" | "cm" | "mm" | "in";
     /** The VIEW and ITEMS side panels' {collapsed, width} by name. */
     panels?: Record<string, unknown>;
+    /** Each item's placement in this view, by item key (ADR 0034): up turns that item axis to the scene's up, then scale, rotation (degrees about X, then Y, then Z) and position (metres) apply. Every field is optional. */
+    placements?: Record<string, { up?: "+x" | "-x" | "+y" | "-y" | "+z" | "-z"; rotation?: number[]; position?: number[]; scale?: number[]; }>;
   }
   interface GalleryState {
     /** default: 192 */

@@ -48,6 +48,7 @@ from ..hosts.base import HostContext, SimpleFactory
 from ..web.scheme import ROOT_ANCHOR, item_url
 from ..web.webview import WebViewHost
 from .file_tree import format_bytes
+from .placement import item_matrix, placements, to_item, to_scene
 
 DATA, CAMERA, SELECTION = "data", "camera", "selection"
 #: parts the page fetches by their own file name, so the files they name (a glTF's .bin
@@ -140,6 +141,37 @@ STATE_SCHEMA: dict[str, Any] = {
             "type": "object",
             "description": "The VIEW and ITEMS side panels' {collapsed, width} by name.",
         },
+        "placements": {
+            "type": "object",
+            "description": "Each item's placement in this view, by item key (ADR 0034): "
+            "up turns that item axis to the scene's up, then scale, rotation (degrees about "
+            "X, then Y, then Z) and position (metres) apply. Every field is optional.",
+            "additionalProperties": {
+                "type": "object",
+                "properties": {
+                    "up": {"enum": ["+x", "-x", "+y", "-y", "+z", "-z"]},
+                    "rotation": {
+                        "type": "array",
+                        "items": {"type": "number"},
+                        "minItems": 3,
+                        "maxItems": 3,
+                    },
+                    "position": {
+                        "type": "array",
+                        "items": {"type": "number"},
+                        "minItems": 3,
+                        "maxItems": 3,
+                    },
+                    "scale": {
+                        "type": "array",
+                        "items": {"type": "number"},
+                        "minItems": 3,
+                        "maxItems": 3,
+                    },
+                },
+                "additionalProperties": False,
+            },
+        },
     },
 }
 DEFAULT_FOV_Y = 0.8  # Babylon's ArcRotateCamera default (radians)
@@ -169,7 +201,12 @@ SCENE3D_MANIFEST = ViewManifest(
     "overcast and sunny (outdoor), indoor (a room), urban (a city square); points and "
     "splats draw as they are; environment_intensity scales it, environment_rotation "
     "turns it about up in degrees, environment_background draws it behind the scene "
-    "(not in wireframe).",
+    "(not in wireframe). placements (by item key) stand, turn, scale and move one item "
+    "in this view: up (+x -x +y -y +z -z, the item axis that points up; Gaussian splats "
+    "from different tools often need -y or +z), rotation degrees [x, y, z] (X, then Y, "
+    "then Z), scale [x, y, z], position metres [x, y, z]; an item without one keeps the "
+    "view-wide up. The user sets them with the selected item's gizmos and the VIEW panel; "
+    "the snap lists placements whose item is gone (unused_placements).",
     accepts=["pointcloud", "mesh", "splat"],
     cost=ViewCost(web_views=1, viewports3d=1),
     defaults=dict(DEFAULT_PARAMS),
@@ -436,19 +473,28 @@ class Scene3DHost(WebViewHost):
         """The nearest point of any point cloud inside the pick cone; emits the selection
         ``<item key>#<index>`` and tells the page (``picked``, None for a miss)."""
         best: tuple[float, dict[str, Any]] | None = None
+        params = self.view_params()
+        o_scene = np.asarray(origin, dtype=np.float64)
         for entry in self.entries:
             if entry.get("kind") != "pointcloud":
                 continue
             tree = self._tree(entry)
             if tree is None:
                 continue
-            hit = tree.pick_ray(origin, direction, tolerance=tolerance, t_max=t_max)
+            # the ray in the item's own coordinates, where its kd-tree is (ADR 0034)
+            matrix = item_matrix(params, entry)
+            o_item, d_item = to_item(matrix, origin, direction)
+            hit = tree.pick_ray(o_item, d_item, tolerance=tolerance)
             if hit is None:
                 continue
-            index, t, _perp = hit
+            index = hit[0]
+            pos = to_scene(matrix, tree.points[index])
+            t = float(np.linalg.norm(pos - o_scene))
+            if t > t_max:
+                continue
             if best is None or t < best[0]:
-                pos = [float(x) for x in tree.points[index]]
-                best = (t, {"item": entry["id"], "index": index, "position": pos, "distance": t})
+                at = [float(x) for x in pos]
+                best = (t, {"item": entry["id"], "index": index, "position": at, "distance": t})
         if best is None:
             self.notify("picked", None)
             return None
@@ -497,6 +543,8 @@ class Scene3DHost(WebViewHost):
             int(e.get("count") or 0) for e in self.entries if e.get("kind") == "pointcloud"
         )
         kinds = ("pointcloud", "mesh", "splat", "error")
+        placed = placements(self.view_params())
+        keys = {str(e.get("id")) for e in self.entries}
         return {
             **super().snapshot(),
             "entries": len(self.entries),
@@ -507,6 +555,9 @@ class Scene3DHost(WebViewHost):
             "picked": self.picked,
             "environment": self.view_params()["environment"],
             "missing": {e["id"]: e["missing"] for e in self.entries if e.get("missing")},
+            # ADR 0034: each item's placement, and those whose item is not in the collection
+            "placements": placed,
+            "unused_placements": sorted(k for k in placed if k not in keys),
         }
 
     def dispose(self) -> None:
