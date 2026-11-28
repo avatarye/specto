@@ -30,7 +30,7 @@ the release and move on their own schedule.
   right. The model now says which meshes are Y up (`geometry.up`, ADR 0029's contract)
   and the page turns them back. `tools/fetch_sample_robot.py` fetches a public UR5, pinned
   by commit and sha256, into a scratch folder to look at (never committed;
-  `THIRD_PARTY_NOTICES.md` 5.2). The urdf reader's tests pass on macOS and Linux: two of
+  `THIRD_PARTY_NOTICES.md` 5.2). The urdf reader's tests pass on macOS: two of
   them asserted Windows path rules (an NTFS stream name, a rooted path without a drive)
   on every platform.
 - The urdf view's page (SPEC-43.2): the robot in Babylon.js, beside the 3d view. Python
