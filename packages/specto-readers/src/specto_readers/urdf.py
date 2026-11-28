@@ -529,6 +529,7 @@ def _geometry(parent: ET.Element, what: str) -> dict[str, Any] | None:
                 "type": "mesh",
                 "url": None,
                 "ext": ext,
+                "up": None,
                 "scale": scale * 3 if len(scale) == 1 else scale,
                 "uri": uri,
             }
@@ -815,6 +816,7 @@ class _Files:
                 hit = self.resolver.resolve(ref.uri, scope)
                 ref.path, ref.cause = hit.path, hit.cause
             path, cause = ref.path, ref.cause
+            source = path
             if path is not None:
                 path, cause = (self._texture if ref.kind == RefKind.TEXTURE else self._mesh)(path)
             if path is None:
@@ -833,6 +835,8 @@ class _Files:
                 ref.target["texture_file"] = role
             else:
                 ref.target["ext"] = MESH_EXTS[Path(path).suffix.lower()]
+                if source is not None and Path(source).suffix.lower() == ".dae":
+                    ref.target["up"] = "y"  # dae.prepare's GLB is Y up (ADR 0028 decision 7)
                 ref.target["file"] = role
 
     def _mesh(self, path: str) -> tuple[str | None, str | None]:

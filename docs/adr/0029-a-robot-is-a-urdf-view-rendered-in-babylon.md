@@ -46,10 +46,10 @@ The model (`model {generation, model, environments}`, Python to page; `model: nu
   "missing": [ {"link": str, "kind": "visual"|"collision"|"texture", "uri": str, "cause": str} ] }
 G = {"type": "box", "size": [3]} | {"type": "cylinder", "radius": f, "length": f}
   | {"type": "sphere", "radius": f}
-  | {"type": "mesh", "url": str|null, "ext": str|null, "scale": [3], "uri": str}
+  | {"type": "mesh", "url": str|null, "ext": str|null, "up": "y"|null, "scale": [3], "uri": str}
 ```
 
-`ext` names the page's loader (`stl`, `obj`, `glb`, `gltf`; null for a format the page has no loader for); a `url` is null when the mesh is missing; `uri` is the URDF's own reference, for the properties panel.
+`ext` names the page's loader (`stl`, `obj`, `glb`, `gltf`; null for a format the page has no loader for); a `url` is null when the mesh is missing; `uri` is the URDF's own reference, for the properties panel. _Amended (2026-11-28, the first robot with DAE visuals opened in the page): `up` is `"y"` for a DAE's converted GLB, which ADR 0028 decision 7 writes Y up, and null for every other mesh. In its link's frame a COLLADA mesh is Z up (a Y_UP file is turned to Z up by RViz too), so the page turns such a mesh a quarter turn about X, the file's Y onto the link's Z, inside the URDF's scale; before, a robot's DAE visuals lay on their sides. A glTF a URDF names directly stays in its file's coordinates._
 
 - Python to page: `model`; `pose {joints: {name: value}, source, track?}` (`track`: a source name such as `/joint_states` while a joint track drives the robot); `params` (the view's params over the manifest's defaults, without `joints` and `package_paths`); `step {index, count}`; `render {running}`; the `camera` and `selection` ports (never echoed).
 - Page to Python: `select {link|null, joint|null, add}` (a joint selects its child link); `joints {name: value}` (the full map, on a slider release or Reset pose); `frame {link|null}` (a double-click; the page frames, the host notes it); `loaded {ms, meshes, failed: [{link, kind, url, error}]}`; `step {delta}`. The camera goes out as the page's port emit (`emit:camera`, throttled); the VIEW panel's, footer's and side panels' params and `selected_links` as its `setParams` writes (`params:<key>` grants).

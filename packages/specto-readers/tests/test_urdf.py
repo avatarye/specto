@@ -103,6 +103,7 @@ def test_the_model_follows_the_contract(tmp_path: Path):
         "type": "mesh",
         "url": None,
         "ext": "stl",
+        "up": None,
         "scale": [0.001, 0.001, 0.001],
         "uri": "package://arm_description/meshes/base.stl",
         "file": "m0",
@@ -375,6 +376,7 @@ def test_missing_meshes_are_listed_with_their_causes(tmp_path: Path):
         "type": "mesh",
         "url": None,
         "ext": "stl",
+        "up": None,
         "scale": [1.0, 1.0, 1.0],
         "uri": "package://arm_description/meshes/gone.stl",
     }
@@ -413,6 +415,9 @@ def test_a_dae_goes_as_spec_42s_converted_glb(tmp_path: Path):
     robot = build_robot(urdf, environ={}, cache_dir=tmp_path / "cache")
     good, bad = robot["model"]["links"][0]["visuals"]
     assert good["geometry"]["ext"] == "glb" and good["geometry"]["uri"] == "m/body.dae"
+    # the converted GLB is Y up (ADR 0028 decision 7): the page turns it back into the
+    # link's frame, where a COLLADA mesh is Z up
+    assert good["geometry"]["up"] == "y" and bad["geometry"]["up"] is None
     assert robot["files"][good["geometry"]["file"]].endswith(".glb")
     assert "file" not in bad["geometry"] and bad["geometry"]["ext"] is None
     (miss,) = robot["model"]["missing"]

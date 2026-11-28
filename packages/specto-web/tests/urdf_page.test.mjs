@@ -155,6 +155,26 @@ test("a mesh file loads once, by its ext, and each link that uses it gets a clon
   assert.deepEqual(page.health.map((h) => h[0]), ["loading"], "the page only says loading; the host owns the dot");
 });
 
+test("a converted DAE (a Y-up GLB) is turned back into its link's frame, inside the URDF's scale", async () => {
+  const page = bootPage();
+  const model = JSON.parse(JSON.stringify(ARM));
+  const fore = model.links.find((l) => l.name === "forearm").visuals[0].geometry;
+  Object.assign(fore, { url: "/items/arm/meshes/forearm.dae.glb", ext: "glb", up: "y", uri: "meshes/forearm.dae", scale: [1, 2, 3] });
+  page.notify("config", { params: {} });
+  page.notify("model", { generation: 1, model, environments: ENVIRONMENTS });
+  await settle();
+  page.imports.forEach((imp) => imp.resolve());
+  await settle();
+  const turn = page.one("mesh:forearm:0").parent;
+  // a quarter turn about X takes the file's Y (up) onto the link's Z: (x, y, z) -> (x, -z, y)
+  assert.ok(near(q4(turn), [Math.SQRT1_2, 0, 0, Math.SQRT1_2]), String(q4(turn)));
+  assert.deepEqual(turn.parent.scaling.asArray(), [1, 2, 3], "the URDF's scale is in the link's axes");
+  // a mesh that declares no up axis (an STL) stays in its file's coordinates
+  const wrist = page.one("mesh:wrist:0");
+  assert.equal(q4(wrist.parent), null);
+  assert.deepEqual(wrist.parent.scaling.asArray(), [0.5, 0.5, 0.5]);
+});
+
 test("a missing mesh draws the link's collision primitive as a magenta wire stand-in; an unreadable one a 5 cm box", async () => {
   const page = await armPage({}, { resolve: false });
   await settle();

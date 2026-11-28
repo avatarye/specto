@@ -193,6 +193,17 @@ it was made on. A per-file sha256 manifest of 2047 files is not kept in the repo
 an input that only a developer's bench reads; the entry file's pin and the ETag checks
 stand in for it.
 
+### 5.2 A public robot description, `tools/fetch_sample_robot.py`
+
+For looking at the urdf view by hand on a real robot, the script fetches Universal Robots'
+UR5 into a scratch folder of the developer's own, outside any checkout: the URDF and its
+STL and COLLADA meshes from `Daniella1/urdf_files_dataset` (MIT; the `ur_description`
+package of `ros-industrial/universal_robot`, expanded from its xacro) and that package's
+`package.xml` from `ros-industrial/universal_robot` itself (BSD-3-Clause), 16 files and
+about 7 MB. Each file comes from a pinned commit and is checked against the size and
+sha256 the script records. **Nothing of them is committed**, and nothing in Specto, its
+tests or its build reads them.
+
 ## 6. Services the app may contact at runtime
 
 Only when the user turns the capability on for a view: OpenStreetMap and Esri basemap

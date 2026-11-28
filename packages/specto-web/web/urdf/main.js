@@ -292,7 +292,15 @@
         const s = g.scale || [1, 1, 1];
         geom.scaling = new BABYLON.Vector3(s[0], s[1], s[2]);
         geom.parent = holder;
-        const copy = tpl.holder.clone("mesh:" + L.link.name + ":" + i, geom);
+        let into = geom;
+        if (g.up === "y") {
+          // a converted DAE is a Y-up GLB (ADR 0028 decision 7); in its link's frame a
+          // COLLADA mesh is Z up, so the file's Y goes back onto Z, inside the scale
+          into = new BABYLON.TransformNode("up", scene);
+          into.rotationQuaternion = quat(K.upRotation("-z"));
+          into.parent = geom;
+        }
+        const copy = tpl.holder.clone("mesh:" + L.link.name + ":" + i, into);
         if (copy) copy.setEnabled(true);
         const meshes = copy ? [copy].concat(copy.getChildMeshes ? copy.getChildMeshes(false) : []).filter(isMesh) : [];
         meshes.forEach(function (mesh) {

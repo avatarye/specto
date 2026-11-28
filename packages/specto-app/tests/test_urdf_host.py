@@ -226,6 +226,7 @@ def test_the_page_gets_the_model_with_mesh_urls_on_the_items_host(engine: Engine
         "type": "mesh",
         "url": f"specto://items/l2/{enc}/m0/base.stl",
         "ext": "stl",
+        "up": None,  # "y" for a DAE's converted GLB
         "scale": [1.0, 1.0, 1.0],
         "uri": "package://arm_description/meshes/base.stl",  # for the properties panel
     }
