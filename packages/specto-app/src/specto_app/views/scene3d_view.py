@@ -143,9 +143,7 @@ STATE_SCHEMA: dict[str, Any] = {
         },
         "placements": {
             "type": "object",
-            "description": "Each item's placement in this view, by item key (ADR 0034): "
-            "up turns that item axis to the scene's up, then scale, rotation (degrees about "
-            "X, then Y, then Z) and position (metres) apply. Every field is optional.",
+            "description": "By item key: {up, rotation [x,y,z] deg, scale, position [x,y,z] m}.",
             "additionalProperties": {
                 "type": "object",
                 "properties": {

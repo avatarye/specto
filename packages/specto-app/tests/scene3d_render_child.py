@@ -40,7 +40,7 @@ WEB = specto_web.web_root()
 SCRIPTS = [
     "icons.js", "sidepanel.js", "footer.js", "wheel.js", "viewnav.js",
     "vendor/babylon/fflate.js", "vendor/babylon/babylon.js",
-    "vendor/babylon/babylonjs.loaders.min.js",
+    "vendor/babylon/babylonjs.loaders.min.js", "3d/placement.js",
 ]  # fmt: skip
 # the page's bridge, as far as the 3D page and its chrome use it; the test fires the
 # notifications (window.__fire) and reads the last report (window.__report)
@@ -73,6 +73,7 @@ def page_html() -> str:
     index = (WEB / "3d" / "index.html").read_text(encoding="utf-8")
     body = index[index.index("<body>") + 6 : index.index("</body>")]
     body = body.replace('<script src="main.js"></script>', "")
+    body = body.replace('<script src="placement.js"></script>', "")  # in SCRIPTS, by its URI
     uri = WEB.as_uri()
     head = [
         '<meta charset="utf-8">',
