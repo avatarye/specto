@@ -2,13 +2,17 @@
 the files are third parties' (THIRD_PARTY_NOTICES.md section 5.2) and are never committed;
 nothing in Specto, its tests or its build reads them.
 
-    uv run --no-sync python tools/fetch_sample_robot.py <dest> [--sample ur5]
+    uv run --no-sync python tools/fetch_sample_robot.py <dest> [--sample ur5|panda]
 
-Writes the sample under ``<dest>/<its package folder>/`` in the layout its references
+``ur5`` is a URDF with its ROS package, ``panda`` MuJoCo's MJCF model of the Franka Panda
+(ADR 0035). Writes the sample under ``<dest>/<its folder>/`` in the layout its references
 expect, each file from a pinned commit and checked against the size and sha256 recorded
 here; a file already there that passes is not fetched again, one that fails after the
-fetch is removed and the script exits 2. ``<dest>`` is a scratch folder outside any
-checkout: open it as a project (``specto open <dest>``) and double-click the robot.
+fetch is removed and the script exits 2. A sample of many files (``panda``) records one
+sha256 over all of them instead (``Sample.digest``): the sha256 of every file's own
+sha256 and path, in path order, checked once all are there. ``<dest>`` is a scratch
+folder outside any checkout: open it as a project (``specto open <dest>``) and
+double-click the robot.
 """
 
 from __future__ import annotations
@@ -31,8 +35,8 @@ class Source(NamedTuple):
 
 class File(NamedTuple):
     path: str  # under the sample's folder, and under its source's base
-    size: int
-    sha256: str
+    size: int = -1  # -1 and no sha256: checked by the sample's digest
+    sha256: str = ""
     source: str = "main"
 
 
@@ -41,11 +45,101 @@ class Sample(NamedTuple):
     entry: str  # the file to open, under the folder
     sources: dict[str, Source]
     files: tuple[File, ...]
+    digest: str = ""  # one sha256 over every file (the module docstring), when set
 
 
 _UR5_BASE = "urdf_files/ros-industrial/xacro_generated/universal_robots/ur_description"
 
+_PANDA_ASSETS = [
+    "finger_0.obj",
+    "finger_1.obj",
+    "hand.stl",
+    "hand_0.obj",
+    "hand_1.obj",
+    "hand_2.obj",
+    "hand_3.obj",
+    "hand_4.obj",
+    "link0.stl",
+    "link0_0.obj",
+    "link0_1.obj",
+    "link0_10.obj",
+    "link0_11.obj",
+    "link0_2.obj",
+    "link0_3.obj",
+    "link0_4.obj",
+    "link0_5.obj",
+    "link0_7.obj",
+    "link0_8.obj",
+    "link0_9.obj",
+    "link1.obj",
+    "link1.stl",
+    "link2.obj",
+    "link2.stl",
+    "link3.stl",
+    "link3_0.obj",
+    "link3_1.obj",
+    "link3_2.obj",
+    "link3_3.obj",
+    "link4.stl",
+    "link4_0.obj",
+    "link4_1.obj",
+    "link4_2.obj",
+    "link4_3.obj",
+    "link5_0.obj",
+    "link5_1.obj",
+    "link5_2.obj",
+    "link5_collision_0.obj",
+    "link5_collision_1.obj",
+    "link5_collision_2.obj",
+    "link6.stl",
+    "link6_0.obj",
+    "link6_1.obj",
+    "link6_10.obj",
+    "link6_11.obj",
+    "link6_12.obj",
+    "link6_13.obj",
+    "link6_14.obj",
+    "link6_15.obj",
+    "link6_16.obj",
+    "link6_2.obj",
+    "link6_3.obj",
+    "link6_4.obj",
+    "link6_5.obj",
+    "link6_6.obj",
+    "link6_7.obj",
+    "link6_8.obj",
+    "link6_9.obj",
+    "link7.stl",
+    "link7_0.obj",
+    "link7_1.obj",
+    "link7_2.obj",
+    "link7_3.obj",
+    "link7_4.obj",
+    "link7_5.obj",
+    "link7_6.obj",
+    "link7_7.obj",
+]
+
 SAMPLES: dict[str, Sample] = {
+    # the Franka Panda from MuJoCo Menagerie: scene.xml includes panda.xml, whose meshes
+    # (OBJ visuals, STL colliders) are under its meshdir, assets/
+    "panda": Sample(
+        folder="franka_emika_panda",
+        entry="scene.xml",
+        sources={
+            "main": Source(
+                "google-deepmind/mujoco_menagerie",
+                "79a68d43c43bf2a2b281495be4c0fe7759506db2",
+                "franka_emika_panda",
+            )
+        },
+        files=(
+            File("scene.xml"),
+            File("panda.xml"),
+            *(File(f"assets/{name}") for name in _PANDA_ASSETS),
+        ),
+        digest="b23616f8e051cac2291e193cd22c622dea0587d89302d44ea085596254a5c2f7",
+    ),
     # Universal Robots UR5: the URDF (expanded from ros-industrial's xacro) and its meshes
     # from the urdf_files_dataset, the package.xml that names the package from
     # ros-industrial/universal_robot itself (the dataset leaves it out)
@@ -151,11 +245,29 @@ SAMPLES: dict[str, Sample] = {
 }
 
 
+#: the most one file of a digest-checked sample may be (its size is not recorded)
+MAX_FILE_BYTES = 16 * 1024 * 1024
+
+
 def matches(path: Path, file: File) -> bool:
-    """``path`` is the recorded file: its size and its content's sha256."""
-    if not path.is_file() or path.stat().st_size != file.size:
+    """``path`` is the recorded file: its size and its content's sha256. A file checked
+    by its sample's digest only has to be there."""
+    if not path.is_file():
+        return False
+    if not file.sha256:
+        return True
+    if path.stat().st_size != file.size:
         return False
     return hashlib.sha256(path.read_bytes()).hexdigest() == file.sha256
+
+
+def digest_of(root: Path, files: tuple[File, ...]) -> str:
+    """One sha256 over every file: each file's own sha256 and path, in path order."""
+    total = hashlib.sha256()
+    for file in sorted(files, key=lambda f: f.path):
+        own = hashlib.sha256((root / file.path).read_bytes()).hexdigest()
+        total.update(f"{own}  {file.path}\n".encode())
+    return total.hexdigest()
 
 
 def fetch(sample: Sample, dest: Path) -> Path:
@@ -169,12 +281,18 @@ def fetch(sample: Sample, dest: Path) -> Path:
         url = f"{RAW}{source.repo}/{source.commit}/{source.base}/{file.path}"
         target.parent.mkdir(parents=True, exist_ok=True)
         with urllib.request.urlopen(url) as r:
-            target.write_bytes(r.read(file.size + 1))
+            target.write_bytes(r.read((file.size if file.sha256 else MAX_FILE_BYTES) + 1))
         if not matches(target, file):
             target.unlink()
             print(f"[ERROR] {file.path}: not the pinned file ({url})")
             raise SystemExit(2)
         print(f"[OK] {file.path}")
+    if sample.digest and digest_of(root, sample.files) != sample.digest:
+        # which file is wrong is not known: remove them all, so the next run fetches again
+        for file in sample.files:
+            (root / file.path).unlink(missing_ok=True)
+        print("[ERROR] the files are not the pinned sample (its digest differs); removed")
+        raise SystemExit(2)
     return root / sample.entry
 
 
