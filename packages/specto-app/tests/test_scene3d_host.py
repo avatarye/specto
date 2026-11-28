@@ -139,6 +139,7 @@ def test_the_host_tells_its_page_what_to_load_from_the_items_host(engine: Engine
         "params:environment_intensity",
         "params:environment_rotation",
         "params:panels",
+        "params:placements",
         "params:point_size",
         "params:up",
         "params:view_mode",
@@ -551,3 +552,14 @@ def test_a_malformed_placement_falls_back_field_by_field(engine: Engine):
     hit = host.pick_ray([3.0, 4.0, 17.5], [0.0, 0.0, -1.0], tolerance=0.01)
     assert hit is not None and hit["index"] == 3
     assert hit["position"] == pytest.approx([3.0, 4.0, 7.5])
+
+
+def test_the_first_look_holds_every_item_where_its_placement_puts_it(engine: Engine):
+    from specto_app.views.scene3d_view import initial_camera
+
+    entry = {"id": "far", "bounds": [[-1, -1, -1], [1, 1, 1]]}
+    plain = initial_camera([entry], {})
+    moved = initial_camera([entry], {"placements": {"far": {"position": [100, 0, 0]}}})
+    dist = lambda cam: sum(c * c for c in cam["position"]) ** 0.5  # noqa: E731
+    assert dist(moved) > 50 * dist(plain)
+    assert initial_camera([entry]) == plain  # no params: the bounds as the file has them

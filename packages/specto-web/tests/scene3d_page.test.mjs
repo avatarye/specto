@@ -19,7 +19,7 @@ const MAIN = path.join(HERE, "..", "web", "3d", "main.js");
 const WEB = path.join(HERE, "..", "web");
 // the shared modules the page loads before its own script (#129: sidepanel, footer,
 // icons; #152: the viewport controls)
-const CHROME = ["icons.js", "sidepanel.js", "footer.js", "wheel.js", "viewnav.js"].map((f) => path.join(WEB, f));
+const CHROME = ["icons.js", "sidepanel.js", "footer.js", "wheel.js", "viewnav.js", "3d/placement.js"].map((f) => path.join(WEB, f));
 
 /** Boot main.js in a sandbox: returns the handlers it registered on Specto, the
  * recording Babylon, the fetches it started (deferreds) and what it reported. */
@@ -313,10 +313,13 @@ test("robot meshes: an STL keeps its coordinates and draws grey; a converted DAE
   assert.ok(linkMesh.material, "a material");
   assert.equal(linkMesh.material.name, "plainMat:link");
   assert.equal(armMesh.material.name, "box:mat", "a file's own material is kept");
-  // the STL follows the view's up param (the root turns), the DAE declared y up
+  // each item hangs on its own up node, under its place node (ADR 0034): the STL turns
+  // with the view's up param, the DAE stands on its declared y up
   const holder = (id) => page.scene.meshes.find((m) => m.name === "item:" + id);
-  assert.equal(holder("link").parent.name, "root");
-  assert.equal(holder("arm").parent.name, "root:y");
+  assert.equal(holder("link").parent.name, "up:link");
+  assert.equal(holder("link").parent.parent.name, "place:link");
+  assert.equal(holder("link").parent.parent.parent.name, "root");
+  assert.equal(holder("arm").parent.name, "up:arm");
   assert.equal(holder("link").parent.rotation.x, -Math.PI / 2);
   assert.equal(holder("arm").parent.rotation.x, 0);
   // mesh_unit scales the STL (a unitless file), never the converted DAE
@@ -381,7 +384,7 @@ test("None hides every item and All shows them again", async () => {
   const shown = () => Object.fromEntries(Object.entries(lastReport(page).items).map(([k, v]) => [k, v.enabled]));
   $(page, "#items .panel-none").click();
   assert.deepEqual(shown(), { x: false, y: false });
-  const itemMeshes = page.scene.meshes.filter((m) => m.parent && m.parent.name === "root");
+  const itemMeshes = page.scene.meshes.filter((m) => m.parent && m.parent.name.startsWith("up:"));
   assert.equal(itemMeshes.length, 2);
   assert.ok(itemMeshes.every((m) => !m.enabled), "the meshes are off");
   assert.ok($$(page, "#items .panel-row").every((r) => r.classList.contains("off")));
@@ -502,7 +505,7 @@ test("the canvas's own size drives the engine: a panel restored from params resi
 
 /* ---- the viewport controls (#152, web/viewnav.js) ---------------------------------------- */
 const press = (el, type, o) => el.dispatchEvent({ type, pointerId: 1, clientX: o.x, clientY: o.y, offsetX: o.x, offsetY: o.y, button: o.button || 0, buttons: o.buttons, altKey: !!o.alt });
-function itemNode(page, id) { return page.scene.meshes.find((m) => m.metadata && m.metadata.entry === id && m.parent && m.parent.name === "root"); }
+function itemNode(page, id) { return page.scene.meshes.find((m) => m.metadata && m.metadata.entry === id && m.parent && m.parent.name === "up:" + id); }
 
 test("an LMB click on the canvas picks; a drag moves the camera and does not", async () => {
   const page = bootPage();
@@ -817,4 +820,106 @@ test("points keep their own look under an environment", async () => {
   assert.equal(pts.material.disableLighting, true, "points stay unlit, their own colours");
   assert.equal(pts.material.emissiveColor.r, 1);
   assert.equal(pts.isVisible, true);
+});
+
+/* ---- placements (ADR 0034, web/3d/placement.js) ------------------------------------------ */
+// the same placement.js the page loads, in this realm too, to compute what to expect
+vm.runInThisContext(readFileSync(path.join(WEB, "3d", "placement.js"), "utf-8"));
+const P3 = () => globalThis.SpectoPlacement;
+const near3 = (a, b, eps = 1e-9) => a.every((v, i) => Math.abs(v - b[i]) < eps);
+const placeOf = (page, id) => page.scene.meshes.find((m) => m.name === "place:" + id);
+const upOf = (page, id) => page.scene.meshes.find((m) => m.name === "up:" + id);
+const lastPlacements = (page) => { const w = page.params.filter((p) => "placements" in p); return w.length ? w[w.length - 1].placements : undefined; };
+async function pick(page, id) { page.notify("picked", { item: id, index: null, position: null }); await settle(); }
+
+test("the placement math matches the host's: up, then scale, rotation, position (ADR 0034)", () => {
+  const P = P3();
+  // the host test's example: scale 2, a quarter turn about Y, a move by (10, 0, 0)
+  // takes (3, 4, 2.5) to (15, 8, -6)
+  const q = P.eulerToQuat([0, 90, 0]);
+  const v = P.turn(q, [6, 8, 5]).map((x, i) => x + [10, 0, 0][i]);
+  assert.ok(near3(v, [15, 8, -6]), JSON.stringify(v));
+  // X, then Y, then Z: about X first
+  const r = P.turn(P.eulerToQuat([90, 0, 90]), [0, 1, 0]);
+  assert.ok(near3(r, [0, 0, 1]), JSON.stringify(r));
+  for (const e of [[10, 20, 30], [-45, 60, 170], [180, 0, 0], [0, 90, 0]]) {
+    const back = P.quatToEuler(P.eulerToQuat(e));
+    assert.ok(near3(P.turn(P.eulerToQuat(back), [1, 2, 3]), P.turn(P.eulerToQuat(e), [1, 2, 3]), 1e-6), e + " -> " + back);
+  }
+  // a placement keeps only what differs from the defaults; nothing left drops the key
+  assert.deepEqual(P.compact({ up: "-y", rotation: [0, 360, 0], position: [0, 0, 0], scale: [1, 1, 1] }), { up: "-y" });
+  assert.equal(P.compact({ rotation: [0, 0, 0] }), null);
+});
+
+test("an item hangs on its place and up nodes, placed from the view's params", async () => {
+  const page = bootPage();
+  page.notify("scene", { ...scenePayload([points("x"), spz("s")]), params: { point_size: 2, up: "z", placements: { s: { up: "-y", rotation: [0, 90, 0], position: [10, 0, 0], scale: [2, 2, 2] } } } });
+  await settle();
+  page.fetches.forEach((f) => f.resolve());
+  page.imports.forEach((i) => i.resolveSplat());
+  await settle();
+  // x has no placement: it stands on the view's z up; s on its own -y, turned, scaled, moved
+  assert.equal(upOf(page, "x").rotation.x, -Math.PI / 2);
+  assert.equal(upOf(page, "s").rotation.x, Math.PI);
+  const ps = placeOf(page, "s");
+  assert.deepEqual([ps.position.x, ps.position.y, ps.position.z], [10, 0, 0]);
+  assert.deepEqual([ps.scaling.x, ps.scaling.y, ps.scaling.z], [2, 2, 2]);
+  const q = ps.rotationQuaternion;
+  assert.ok(near3([q.x, q.y, q.z, q.w], P3().eulerToQuat([0, 90, 0])));
+  // the agent changes it: the page follows, quietly (no write back)
+  page.notify("params", { placements: { s: { up: "+z" } } });
+  await settle();
+  assert.equal(upOf(page, "s").rotation.x, -Math.PI / 2);
+  assert.equal(placeOf(page, "s").position.x, 0);
+  assert.equal(lastPlacements(page), undefined, "an agent's placement is not written back");
+});
+
+test("the VIEW panel places the selected item: up presets, quarter turns, reset; each one submit", async () => {
+  const page = bootPage();
+  await loaded(page, [points("x"), glb("y")]);
+  const group = $(page, "#placement");
+  assert.ok(group.classList.contains("off"), "nothing selected: only the hint");
+  await pick(page, "y");
+  assert.ok(!group.classList.contains("off"));
+  assert.match(group.querySelector(".control-label").textContent, /y\.glb/);
+  $$(page, "#placement .place-up").find((b) => b.dataset.up === "-y").click();
+  assert.deepEqual(lastPlacements(page), { y: { up: "-y" } });
+  assert.equal(upOf(page, "y").rotation.x, Math.PI);
+  $$(page, "#placement .place-turn")[0].click();   // X 90
+  assert.deepEqual(lastPlacements(page), { y: { up: "-y", rotation: [90, 0, 0] } });
+  $$(page, "#placement .place-turn")[1].click();   // then Y 90, about the scene's Y
+  const rot = lastPlacements(page).y.rotation;
+  const want = P3().turn(P3().eulerToQuat([0, 90, 0]), P3().turn(P3().eulerToQuat([90, 0, 0]), [1, 2, 3]));
+  assert.ok(near3(P3().turn(P3().eulerToQuat(rot), [1, 2, 3]), want, 1e-6), JSON.stringify(rot));
+  $(page, "#placement .place-reset").click();
+  assert.deepEqual(lastPlacements(page), {}, "reset forgets the item's placement");
+  assert.equal(upOf(page, "y").rotation.x, 0);
+});
+
+test("a gizmo drag keeps the item's placement once, when it is let go", async () => {
+  const page = bootPage();
+  await loaded(page, [points("x"), glb("y")]);
+  await pick(page, "y");
+  assert.equal(page.babylon.gizmoManagers.length, 0, "no gizmo until a mode is chosen");
+  $$(page, "#placement .place-mode").find((b) => b.dataset.mode === "turn").click();
+  const gm = page.babylon.gizmoManagers[0];
+  assert.equal(gm.attached, placeOf(page, "y"));
+  assert.ok(gm.rotationGizmoEnabled && !gm.positionGizmoEnabled && !gm.scaleGizmoEnabled);
+  const writes = page.params.length;
+  // Babylon's rotation gizmo turns the place node while it is dragged; nothing is kept yet
+  const q = P3().eulerToQuat([0, 45, 0]);
+  placeOf(page, "y").rotationQuaternion = new page.babylon.Quaternion(q[0], q[1], q[2], q[3]);
+  assert.equal(page.params.length, writes);
+  gm.gizmos.rotationGizmo.onDragEndObservable.fire();
+  assert.deepEqual(lastPlacements(page), { y: { rotation: [0, 45, 0] } });
+  assert.equal(page.params.length, writes + 1, "one submit per drag");
+  // Shift snaps turns to 15 degrees while held
+  page.document.body.dispatchEvent({ type: "keydown", key: "Shift" });
+  assert.ok(Math.abs(gm.gizmos.rotationGizmo.snapDistance - Math.PI / 12) < 1e-12);
+  page.document.body.dispatchEvent({ type: "keyup", key: "Shift" });
+  assert.equal(gm.gizmos.rotationGizmo.snapDistance, 0);
+  // a miss clears the selection: the gizmo lets go
+  page.notify("picked", null);
+  await settle();
+  assert.equal(gm.attached, null);
 });

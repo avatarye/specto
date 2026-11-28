@@ -62,9 +62,12 @@
   let meshScale = 1;           // metres per STL/OBJ unit, from the host (mesh_unit)
 
   let engine = null, scene = null, camera = null, root = null, lights = [];
-  const declaredRoots = {};    // up axis -> the root of the items whose file declares it
+  // ADR 0034: every item hangs on its own place:<id> node, then up:<id>, then its meshes
+  const P = window.SpectoPlacement;
+  let gizmos = null, gizmoMode = "off";   // the selected item's gizmos: off, move, turn, scale
+  let placeGroup = null;      // the VIEW panel's placement group
   let params = {
-    point_size: 2, up: "y", camera_speed: 1,
+    point_size: 2, up: "y", camera_speed: 1, placements: {},
     environment: "none", environment_intensity: 1, environment_background: false, environment_rotation: 0,
   };
   const SPEED_MIN = -3, SPEED_MAX = 3;   // the slider is log2 of the speed: 1/8x .. 8x
@@ -112,12 +115,9 @@
     scene.skipPointerMovePicking = true;
     scene.autoClear = true;
     root = new BABYLON.TransformNode("root", scene);
-    // an item whose file declares its up axis (a glTF, a DAE converted to a Y-up GLB; the
-    // list is specto_readers/scene3d.py's docstring) hangs here, where the view's up param
-    // does not turn it (SPEC-42, SPEC-50)
-    declaredRoots.y = new BABYLON.TransformNode("root:y", scene);
-    declaredRoots.z = new BABYLON.TransformNode("root:z", scene);
-    declaredRoots.z.rotation = new BABYLON.Vector3(-Math.PI / 2, 0, 0);
+    // each item's place:<id> and up:<id> nodes hang here (ADR 0034); an item whose file
+    // declares its up axis (a glTF, a DAE converted to a Y-up GLB; the list is
+    // specto_readers/scene3d.py's docstring) is not turned by the view's up (SPEC-42, SPEC-50)
     // an STL's numbers as the file has them, as for PLY and OBJ: the up param turns them
     // (the loader would otherwise swap y and z, a mirror in this right-handed scene)
     if (BABYLON.STLFileLoader) BABYLON.STLFileLoader.DO_NOT_ALTER_FILE_COORDINATES = true;
@@ -449,6 +449,8 @@
     } else {
       marker.setEnabled(false);
     }
+    attachGizmos();
+    updatePlacementPanel();
     updateCount();
     requestRender();
     report();
@@ -479,10 +481,16 @@
     if (pt) {
       const n = nodes[pt[0]], i = parseInt(pt[1], 10) * 3;
       if (i + 2 < n.positions.length) {
-        marker.position = new BABYLON.Vector3(n.positions[i], n.positions[i + 1], n.positions[i + 2]);
+        // the point where it is drawn: through its item's placement (ADR 0034)
+        const local = new BABYLON.Vector3(n.positions[i], n.positions[i + 1], n.positions[i + 2]);
+        marker.position = n.mesh && n.mesh.computeWorldMatrix && BABYLON.Vector3.TransformCoordinates
+          ? BABYLON.Vector3.TransformCoordinates(local, n.mesh.computeWorldMatrix(true))
+          : local;
         marker.setEnabled(true);
       }
     }
+    attachGizmos();
+    updatePlacementPanel();
     requestRender();
     report();
   }
@@ -508,6 +516,7 @@
         // the shared collision tint is not the item's to dispose: its own materials go back first
         itemMeshes(nodes[id]).forEach(function (m) { if (m._spectoMat !== undefined) m.material = m._spectoMat; });
         if (nodes[id].mesh) nodes[id].mesh.dispose(false, true);
+        if (nodes[id].place) nodes[id].place.dispose();
         delete nodes[id];
       }
     }
@@ -561,7 +570,8 @@
         return;
       }
       node.mesh = mesh;
-      node.mesh.parent = declaredRoots[e.up] || root;
+      node.mesh.parent = placeNodes(node).up;
+      applyPlacement(node);
       applyUnit(node);
       node.mesh.metadata = Object.assign({}, node.mesh.metadata || {}, { entry: e.id, kind: e.kind });
       node.mesh.getChildMeshes().forEach(function (m) {
@@ -664,11 +674,182 @@
     node.mesh.scaling = new BABYLON.Vector3(meshScale, meshScale, meshScale);
   }
 
+  /* ---- placements (ADR 0034, placement.js) ---------------------------------------------- */
+  /** The item's place:<id> and up:<id> nodes, made once. */
+  function placeNodes(node) {
+    if (!node.place) {
+      node.place = new BABYLON.TransformNode("place:" + node.entry.id, scene);
+      node.place.parent = root;
+      node.up = new BABYLON.TransformNode("up:" + node.entry.id, scene);
+      node.up.parent = node.place;
+    }
+    return node;
+  }
+
+  /** Stand, turn, scale and move an item as its placement says. */
+  function applyPlacement(node) {
+    if (!node || !node.place) return;
+    const r = P.resolve(params, node.entry);
+    const q = P.eulerToQuat(r.rotation);
+    node.place.position = new BABYLON.Vector3(r.position[0], r.position[1], r.position[2]);
+    node.place.rotationQuaternion = new BABYLON.Quaternion(q[0], q[1], q[2], q[3]);
+    node.place.scaling = new BABYLON.Vector3(r.scale[0], r.scale[1], r.scale[2]);
+    const turn = P.UP_TURNS[r.up];
+    node.up.rotation = new BABYLON.Vector3(turn[0], turn[1], turn[2]);
+    requestRender();
+  }
+
+  /** Keep item `id`'s placement (merged over what it has): one user submit, one undo step. */
+  function writePlacement(id, change) {
+    const all = Object.assign({}, params.placements || {});
+    const next = P.compact(Object.assign({}, all[id] || {}, change));
+    if (next) all[id] = next; else delete all[id];
+    params = Object.assign({}, params, { placements: all });
+    if (nodes[id]) applyPlacement(nodes[id]);
+    updatePlacementPanel();
+    Specto.setParams({ placements: all });
+  }
+
+  /** The one item the selection names (a point's item too), or null. */
+  function selectedItem() {
+    const keys = (current && current.keys) || selectedKeys || [];
+    const ids = Array.from(new Set(keys.map(function (k) { return String(k).split("#")[0]; })));
+    return ids.length === 1 && nodes[ids[0]] && nodes[ids[0]].place ? ids[0] : null;
+  }
+
+  /** Babylon's gizmos on the selected item's place node, in the chosen mode; they change
+   * only the page while they move and keep the placement when let go. */
+  function attachGizmos() {
+    if (!scene || !BABYLON.GizmoManager) return;
+    const id = selectedItem();
+    if (!gizmos && gizmoMode !== "off" && id) {
+      gizmos = new BABYLON.GizmoManager(scene);
+      gizmos.usePointerToAttachGizmos = false;
+      gizmos.positionGizmoEnabled = gizmos.rotationGizmoEnabled = gizmos.scaleGizmoEnabled = true;
+      ["positionGizmo", "rotationGizmo", "scaleGizmo"].forEach(function (k) {
+        const g = gizmos.gizmos[k];
+        if (g && g.onDragEndObservable) g.onDragEndObservable.add(commitGizmo);
+        if (g && "updateGizmoRotationToMatchAttachedMesh" in g) g.updateGizmoRotationToMatchAttachedMesh = true;
+      });
+    }
+    if (!gizmos) return;
+    gizmos.positionGizmoEnabled = gizmoMode === "move";
+    gizmos.rotationGizmoEnabled = gizmoMode === "turn";
+    gizmos.scaleGizmoEnabled = gizmoMode === "scale";
+    gizmos.attachToNode(gizmoMode !== "off" && id ? nodes[id].place : null);
+    requestRender();
+  }
+
+  function commitGizmo() {
+    const id = selectedItem();
+    if (!id) return;
+    const n = nodes[id].place, q = n.rotationQuaternion;
+    writePlacement(id, {
+      position: [n.position.x, n.position.y, n.position.z],
+      rotation: q ? P.quatToEuler([q.x, q.y, q.z, q.w]) : [0, 0, 0],
+      scale: [n.scaling.x, n.scaling.y, n.scaling.z],
+    });
+  }
+
+  /** The VIEW panel's placement group: the selected item's up, 90-degree turns, the
+   * gizmo mode and a reset; a hint while nothing (or more than one item) is selected. */
+  function placementControls() {
+    placeGroup = document.createElement("div");
+    placeGroup.className = "control place-controls";
+    placeGroup.id = "placement";
+    const title = document.createElement("span");
+    title.className = "control-label";
+    title.textContent = "Placement";
+    const hint = document.createElement("span");
+    hint.className = "control-hint place-hint";
+    hint.textContent = "Select an item to place it";
+    const body = document.createElement("div");
+    body.className = "place-body";
+    function row(label, buttons) {
+      const r = document.createElement("div");
+      r.className = "place-row";
+      const l = document.createElement("span");
+      l.className = "place-row-label";
+      l.textContent = label;
+      r.appendChild(l);
+      buttons.forEach(function (b) { r.appendChild(b); });
+      return r;
+    }
+    function button(text, tip, onClick, cls) {
+      const b = document.createElement("button");
+      b.className = "place-btn" + (cls ? " " + cls : "");
+      b.textContent = text;
+      b.title = tip;
+      b.addEventListener("click", onClick);
+      return b;
+    }
+    const ups = P.PRESETS.map(function (u) {
+      return button(u.toUpperCase(), "the item's " + u + " axis points up", function () {
+        const id = selectedItem();
+        if (id) writePlacement(id, { up: u });
+      }, "place-up");
+    });
+    const turns = ["X", "Y", "Z"].map(function (ax, i) {
+      return button(ax + " 90", "turn the item 90 degrees about " + ax, function () {
+        const id = selectedItem();
+        if (!id) return;
+        const r = P.resolve(params, nodes[id].entry).rotation;
+        const add = [0, 0, 0]; add[i] = 90;
+        const q = P.eulerToQuat(r), dq = P.eulerToQuat(add);
+        // the new turn about the scene's axis, after the item's own
+        const qq = [
+          dq[3] * q[0] + dq[0] * q[3] + dq[1] * q[2] - dq[2] * q[1],
+          dq[3] * q[1] - dq[0] * q[2] + dq[1] * q[3] + dq[2] * q[0],
+          dq[3] * q[2] + dq[0] * q[1] - dq[1] * q[0] + dq[2] * q[3],
+          dq[3] * q[3] - dq[0] * q[0] - dq[1] * q[1] - dq[2] * q[2],
+        ];
+        writePlacement(id, { rotation: P.quatToEuler(qq) });
+      }, "place-turn");
+    });
+    const modes = [["off", "Off"], ["move", "Move"], ["turn", "Turn"], ["scale", "Scale"]].map(function (m) {
+      return button(m[1], m[0] === "off" ? "no gizmo" : m[1].toLowerCase() + " the item with the gizmo (Shift snaps turns to 15 degrees)", function () {
+        gizmoMode = m[0];
+        attachGizmos();
+        updatePlacementPanel();
+      }, "place-mode");
+    });
+    modes.forEach(function (b, i) { b.dataset.mode = ["off", "move", "turn", "scale"][i]; });
+    ups.forEach(function (b, i) { b.dataset.up = P.PRESETS[i]; });
+    const reset = button("Reset", "forget the item's placement", function () {
+      const id = selectedItem();
+      if (!id) return;
+      const all = Object.assign({}, params.placements || {});
+      delete all[id];
+      params = Object.assign({}, params, { placements: all });
+      applyPlacement(nodes[id]);
+      updatePlacementPanel();
+      Specto.setParams({ placements: all });
+    }, "place-reset");
+    body.append(row("Up", ups), row("Turn", turns), row("Gizmo", modes), reset);
+    placeGroup.append(title, hint, body);
+    updatePlacementPanel();
+    return placeGroup;
+  }
+
+  function updatePlacementPanel() {
+    if (!placeGroup) return;
+    const id = selectedItem();
+    placeGroup.classList.toggle("off", !id);
+    const label = placeGroup.querySelector(".control-label");
+    if (label) label.textContent = id ? "Placement: " + nodes[id].entry.label : "Placement";
+    const up = id ? P.resolve(params, nodes[id].entry).up : null;
+    placeGroup.querySelectorAll(".place-up").forEach(function (b) { b.classList.toggle("on", b.dataset.up === up); b.disabled = !id; });
+    placeGroup.querySelectorAll(".place-mode").forEach(function (b) { b.classList.toggle("on", b.dataset.mode === gizmoMode); b.disabled = !id; });
+    placeGroup.querySelectorAll(".place-turn, .place-reset").forEach(function (b) { b.disabled = !id; });
+  }
+
   function applyParams() {
     if (!root) return;
     Object.keys(nodes).forEach(function (id) { applyUnit(nodes[id]); });
-    // z-up data (LiDAR, most photogrammetry) is turned to Babylon's y-up at the root
-    root.rotation = params.up === "z" ? new BABYLON.Vector3(-Math.PI / 2, 0, 0) : BABYLON.Vector3.Zero();
+    // z-up data (LiDAR, most photogrammetry) stands on the view's up, an item on its own
+    // placement's (ADR 0034)
+    Object.keys(nodes).forEach(function (id) { applyPlacement(nodes[id]); });
+    updatePlacementPanel();
     const ps = params.point_size || 2;
     scene.materials.forEach(function (m) { if (m.pointsCloud) m.pointSize = ps; });
     applySpeed();
@@ -1141,6 +1322,13 @@
     if (!envMenu.contains(ev.target) && !envButton.contains(ev.target)) closeEnvMenu();
   });
   document.addEventListener("keydown", function (ev) { if (ev.key === "Escape") { closeModeMenu(); closeEnvMenu(); } });
+  // Shift snaps a gizmo turn to 15 degrees while it is held (ADR 0034)
+  function snapTurns(on) {
+    const g = gizmos && gizmos.gizmos && gizmos.gizmos.rotationGizmo;
+    if (g) g.snapDistance = on ? Math.PI / 12 : 0;
+  }
+  document.addEventListener("keydown", function (ev) { if (ev.key === "Shift") snapTurns(true); });
+  document.addEventListener("keyup", function (ev) { if (ev.key === "Shift") snapTurns(false); });
 
   function mountPanels() {
     viewPanel = SpectoSidePanel.mount($("row"), {
@@ -1177,7 +1365,7 @@
     word.textContent = "World origin";
     originButton.appendChild(word);
     originButton.addEventListener("click", goToOrigin);
-    viewPanel.body.append(speed, originButton, environmentControls());
+    viewPanel.body.append(speed, originButton, placementControls(), environmentControls());
 
     itemsPanel = SpectoSidePanel.mount($("row"), {
       id: "items", title: "Items", side: "right", keep: "items", width: 180, minWidth: 120, maxWidth: 480,

@@ -67,3 +67,16 @@ button.mode-pill.on { color: var(--color-accent); background: var(--color-accent
 .env-controls input:disabled, .env-check input:disabled + span { opacity: 0.45; }
 .mode-item:disabled { color: var(--color-text-faint); cursor: default; }
 .mode-item:disabled:hover { background: transparent; }
+
+/* the selected item's placement (ADR 0034): up presets, 90-degree turns, gizmo mode */
+.place-controls { border-top: 1px solid var(--color-border); margin-top: 6px; padding-top: 8px; }
+.place-controls .control-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.place-controls.off .place-body { display: none; }
+.place-controls:not(.off) .place-hint { display: none; }
+.place-hint { color: var(--color-text-muted); font-size: var(--metric-font-px-small); }
+.place-row { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; margin: 4px 0; }
+.place-row-label { width: 100%; color: var(--color-text-muted); font-size: var(--metric-font-px-small); }
+.place-btn { font: inherit; font-size: var(--metric-font-px-small); padding: 1px 6px; border: 1px solid var(--color-border); border-radius: 4px; background: var(--color-surface); color: var(--color-text); cursor: pointer; }
+.place-btn.on { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-surface); }
+.place-btn:disabled { opacity: 0.45; cursor: default; }
+.place-reset { margin-top: 2px; }

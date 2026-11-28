@@ -226,21 +226,26 @@ SCENE3D_MANIFEST = ViewManifest(
 SCENE3D_PLUGIN = PluginManifest(name="app-3d", version="0.1.0", views=[SCENE3D_MANIFEST])
 
 
-def initial_camera(entries: list[dict[str, Any]]) -> dict[str, Any]:
+def initial_camera(
+    entries: list[dict[str, Any]], params: dict[str, Any] | None = None
+) -> dict[str, Any]:
     """The page's first camera (a ``CameraValue`` as JSON): it targets the world origin
     from ``FIRST_LOOK``, far enough back to hold everything the entries' bounds reach
     from the origin (the frame-all distance, measured from (0, 0, 0) instead of the
-    scene's centre)."""
+    scene's centre). With the view's ``params``, each item's bounds are where its
+    placement puts them (ADR 0034)."""
     radius = 0.0
     for e in entries:
         b = e.get("bounds")
         if not b:
             continue
         lo, hi = b
+        matrix = item_matrix(params, e) if params is not None else None
         for x in (lo[0], hi[0]):
             for y in (lo[1], hi[1]):
                 for z in (lo[2], hi[2]):
-                    radius = max(radius, math.sqrt(x * x + y * y + z * z))
+                    c = to_scene(matrix, (x, y, z)) if matrix is not None else (x, y, z)
+                    radius = max(radius, math.sqrt(sum(float(v) * float(v) for v in c)))
     radius = radius or DEFAULT_RADIUS
     distance = radius / math.sin(DEFAULT_FOV_Y / 2) * 1.05
     n = math.sqrt(sum(c * c for c in FIRST_LOOK))
@@ -395,7 +400,7 @@ class Scene3DHost(WebViewHost):
             "entries": entries,
             "params": params,
             "generation": self.collection.generation if self.collection else 0,
-            "camera": initial_camera(entries),
+            "camera": initial_camera(entries, self.view_params()),
             "mesh_scale": unit,
             "environments": environment_entries(),
         }

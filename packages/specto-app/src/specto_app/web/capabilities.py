@@ -143,6 +143,8 @@ _TYPE_DEFAULTS: dict[str, tuple[str, ...]] = {
         "params:environment_intensity",
         "params:environment_background",
         "params:environment_rotation",
+        # `placements`: the selected item's gizmos and the VIEW panel's placement group (ADR 0034)
+        "params:placements",
     ),
     "html": ("net:web",),  # a user's page: its files and the network, no params
     # the urdf view's VIEW panel, footer, side panels and link selection (SPEC-43, ADR

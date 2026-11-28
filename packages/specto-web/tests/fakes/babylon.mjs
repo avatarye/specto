@@ -30,6 +30,8 @@ export class Color3 {
 export class Color4 { constructor(r, g, b, a) { this.r = r; this.g = g; this.b = b; this.a = a; } }
 
 const observable = () => ({ add() {} });
+// an observable a test can fire (fire() calls what the page added)
+const firing = () => { const fns = []; return { add(fn) { fns.push(fn); }, fire(...a) { fns.forEach((fn) => fn(...a)); } }; };
 
 export function makeBabylon() {
   const created = [];
@@ -192,7 +194,22 @@ export function makeBabylon() {
   const imports = [];
   // the render loop the page handed to engine.runRenderLoop: the test ticks it
   const loop = { fn: null, resizes: 0 };   // resizes: engine.resize() calls
+  // Babylon's GizmoManager as far as the page uses it (ADR 0034): what is attached, which
+  // gizmos are on, and each gizmo's drag-end observable the test fires
+  const gizmoManagers = [];
+  class GizmoManager {
+    constructor() {
+      this.attached = null;
+      this.positionGizmoEnabled = this.rotationGizmoEnabled = this.scaleGizmoEnabled = false;
+      const g = () => ({ onDragEndObservable: firing(), snapDistance: 0, updateGizmoRotationToMatchAttachedMesh: false });
+      this.gizmos = { positionGizmo: g(), rotationGizmo: g(), scaleGizmo: g() };
+      gizmoManagers.push(this);
+    }
+    attachToNode(node) { this.attached = node; }
+  }
+  class Quaternion { constructor(x, y, z, w) { this.x = x; this.y = y; this.z = z; this.w = w; } }
   const babylon = {
+    Quaternion, GizmoManager, gizmoManagers,
     Vector3, Color3, Color4, TransformNode, Mesh, GaussianSplattingMesh, VertexBuffer, StandardMaterial, PBRMaterial,
     ArcRotateCamera, HemisphericLight: Light, DirectionalLight: Light, CubeTexture, HDRCubeTexture,
     Axis: { X: new Vector3(1, 0, 0), Y: new Vector3(0, 1, 0), Z: new Vector3(0, 0, 1) },
