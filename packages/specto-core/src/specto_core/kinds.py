@@ -8,7 +8,9 @@ Manifests are plain data, readable without importing plugin code.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+import re
+from collections.abc import Callable, Iterable
+from pathlib import Path
 from typing import Any, Literal, Protocol, runtime_checkable
 
 import numpy as np
@@ -99,6 +101,7 @@ DATA_KINDS: tuple[str, ...] = (
     "pose_track",
     "joint_track",
     "urdf",
+    "mjcf",
 )
 DataKind = Literal[
     "image2d",
@@ -120,6 +123,7 @@ DataKind = Literal[
     "pose_track",
     "joint_track",
     "urdf",
+    "mjcf",
 ]
 
 HostKind = Literal["quick", "web", "frame"]
@@ -271,6 +275,42 @@ class LocatorManifest(BaseModel):
     kinds: list[DataKind] = Field(default_factory=list)
     priority: int = 10
     plugin: str = "builtin"
+    #: for an extension that does not decide the kind (``.xml``): the name of a test on
+    #: the file's first bytes (``CONTENT_TESTS``) a file must pass to get a view of its own
+    content: str | None = None
+
+
+#: how much of a file a content test is given
+HEAD_BYTES = 64 * 1024
+_XML_NAME = re.compile(rb"<([A-Za-z_][A-Za-z0-9_.:-]*)")
+
+
+def xml_root(head: bytes) -> str | None:
+    """The root element's tag in the first bytes of an XML file, or None: not XML, a
+    DOCTYPE (nothing is read past one), or a prolog longer than ``head``. Text only: no
+    parser sees the file."""
+    text = head.removeprefix(b"\xef\xbb\xbf")
+    at = 0
+    while True:
+        while at < len(text) and text[at : at + 1].isspace():
+            at += 1
+        for start, end in ((b"<?", b"?>"), (b"<!--", b"-->")):
+            if text.startswith(start, at):
+                close = text.find(end, at + len(start))
+                if close < 0:
+                    return None
+                at = close + len(end)
+                break
+        else:
+            m = _XML_NAME.match(text, at)
+            return m.group(1).decode("ascii") if m else None
+
+
+#: content tests by name: what a file's first ``HEAD_BYTES`` must look like
+CONTENT_TESTS: dict[str, Callable[[bytes], bool]] = {
+    # MuJoCo's MJCF (ADR 0035): an XML file whose root element is <mujoco>
+    "mjcf": lambda head: xml_root(head) == "mujoco",
+}
 
 
 class DecoderManifest(BaseModel):
@@ -403,7 +443,7 @@ class PluginRegistry:
                 out.extend(k for k in lo.kinds if k not in out)
         return out
 
-    def typed_view_for(self, path: str) -> str | None:
+    def typed_view_for(self, path: str, head: Callable[[], bytes] | None = None) -> str | None:
         """The view type that shows a file of ``path``'s kind in a view of its own (SPEC-32:
         a dedicated view), or None when no registered view type does. Candidates are the
         registered view types that accept one of the path's kinds, except the browsers
@@ -411,8 +451,26 @@ class PluginRegistry:
         the kinds are tried in the locators' order (a .md file is markdown before text),
         and among the candidates for one kind the narrowest wins (the fewest accepted
         kinds: the markdown view over the json inspector, the map over the json
-        inspector for geojson), ties by type name. One table: the manifests."""
-        for kind in self.kinds_for_path(path):
+        inspector for geojson), ties by type name. One table: the manifests.
+
+        A locator with a content test (``.xml`` as MJCF, ADR 0035) counts only when the
+        file's first bytes pass it: ``head`` reads them (called at most once, and only
+        for such a locator); without ``head`` the file cannot be told, so it does not."""
+        ext = Path(path).suffix.lower()
+        first: list[bytes] = []
+        kinds: list[DataKind] = []
+        for lo in sorted(self._locators.values(), key=lambda m: -m.priority):
+            if ext not in lo.extensions:
+                continue
+            if lo.content is not None:
+                if head is None:
+                    continue
+                if not first:
+                    first.append(head())
+                if not CONTENT_TESTS[lo.content](first[0]):
+                    continue
+            kinds.extend(k for k in lo.kinds if k not in kinds)
+        for kind in kinds:
             found = [
                 m
                 for m in self._views.values()
@@ -794,6 +852,17 @@ BUILTIN_LOCATORS: list[LocatorManifest] = [
         aliases=["@urdf"],
         kinds=["urdf"],
         priority=10,
+    ),
+    # MuJoCo's MJCF, the urdf view's second format (ADR 0035). It has no extension of its
+    # own: an .xml is one when its root element is <mujoco>, which a double-click checks
+    # (``content``) and the view's host says of any other file it is handed
+    LocatorManifest(
+        name="mjcf",
+        extensions=[".xml"],
+        aliases=["@mjcf"],
+        kinds=["mjcf"],
+        priority=10,
+        content="mjcf",
     ),
 ]
 

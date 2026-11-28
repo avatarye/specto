@@ -59,6 +59,7 @@ def test_manifest_matches_core_vocabulary():
         "joint_track",
         "json",
         "markdown",
+        "mjcf",
         "pdf",
         "scene3d",
         "text",

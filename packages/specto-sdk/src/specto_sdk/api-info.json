@@ -2739,7 +2739,8 @@
   "message_stream",
   "pose_track",
   "joint_track",
-  "urdf"
+  "urdf",
+  "mjcf"
  ],
  "port_types": [
   {

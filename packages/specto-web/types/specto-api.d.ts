@@ -5,7 +5,7 @@ declare namespace SpectoApi {
   type ApiLevel = 1;
   type SchemaVersion = 2;
   type Effect = "file" | "job" | "watch" | "process";
-  type DataKind = "image2d" | "image_seq" | "video_ref" | "pointcloud" | "mesh" | "splat" | "usd_stage_ref" | "geojson" | "json" | "text" | "code" | "markdown" | "html" | "pdf" | "table" | "message_stream" | "pose_track" | "joint_track" | "urdf";
+  type DataKind = "image2d" | "image_seq" | "video_ref" | "pointcloud" | "mesh" | "splat" | "usd_stage_ref" | "geojson" | "json" | "text" | "code" | "markdown" | "html" | "pdf" | "table" | "message_stream" | "pose_track" | "joint_track" | "urdf" | "mjcf";
   type ViewType = "3d" | "code" | "gallery" | "html" | "image" | "json" | "map" | "markdown" | "pdf" | "preview" | "scratch" | "text" | "urdf" | "usd" | "video";
   type PortType = "files" | "collection" | "item" | "selection" | "time" | "content" | "camera";
   type LinkKind = "intaker" | "follow" | "read_contents" | "time_map" | "python";
@@ -406,9 +406,9 @@ step, nothing journaled). */
   interface CodeState {
     /** Wrap long lines. default: false */
     wrap?: boolean;
-    /** Show the minimap (the file in miniature on the right). default: true */
+    /** Show the minimap. default: true */
     minimap?: boolean;
-    /** Lines to select and scroll to, '120-140' or '120' (1-based, inclusive): how the agent points the user at code. */
+    /** Lines to select and show, '120-140' or '120' (1-based). */
     lines?: string;
     [key: string]: unknown;
   }

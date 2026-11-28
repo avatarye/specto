@@ -12,6 +12,7 @@ end; snapping happens before."""
 from __future__ import annotations
 
 import copy
+import os
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
@@ -27,9 +28,10 @@ from .float_layer import (
     is_floating,
     shown_size,
 )
-from .kinds import PluginRegistry
+from .kinds import HEAD_BYTES, PluginRegistry
 from .live_canvas import LiveCanvas, SubmitResult
 from .names import fresh_name
+from .pathguard import path_refusal, under
 from .ports import (
     CONTEXT_VIEWER,
     OPEN_MODES,
@@ -585,6 +587,27 @@ def open_file(
     return _open_dedicated(live, tree, path, origin=origin, plugins=reg)
 
 
+def _head(live: LiveCanvas, path: str) -> bytes:
+    """The first bytes of the project's file ``path``, for a kind its extension does not
+    decide (``PluginRegistry.typed_view_for``); nothing for a canvas without a project, a
+    path the guard refuses or one that leaves the project, or a file that cannot be read
+    (a member of an archive)."""
+    if live.project is None or path_refusal(path) is not None:
+        return b""
+    root = live.project.root
+    target = root / path
+    if not under(os.path.abspath(target), [root]):
+        return b""
+    try:
+        real = target.resolve()
+        if not under(real, [root]) or not real.is_file():
+            return b""
+        with real.open("rb") as f:
+            return f.read(HEAD_BYTES)
+    except OSError:
+        return b""
+
+
 def _open_dedicated(
     live: LiveCanvas,
     tree: dict[str, Any],
@@ -604,7 +627,7 @@ def _open_dedicated(
         return OpenedFile(view=have, action="focused", submit=None, mode="dedicated")
     name = PurePosixPath(path).name
     label = dedicated_label(path, live.project.name if live.project is not None else None)
-    vtype = plugins.typed_view_for(path) or TEXT_TYPE
+    vtype = plugins.typed_view_for(path, head=lambda: _head(live, path)) or TEXT_TYPE
     params: dict[str, Any] = {}
     if vtype == TEXT_TYPE:
         ext = PurePosixPath(path).suffix or "no extension"
