@@ -133,6 +133,27 @@ test("primitives through MeshBuilder: URDF's cylinder stands on Z, sizes from th
   assert.equal(box.material.backFaceCulling, false);
 });
 
+test("MJCF's shapes: a capsule stands on Z with its caps beyond its length, an ellipsoid is a sphere of three diameters (ADR 0035)", async () => {
+  const page = bootPage();
+  const model = JSON.parse(JSON.stringify(ARM));
+  const base = model.links.find((l) => l.name === "base_link");
+  base.visuals[0].geometry = { type: "capsule", radius: 0.03, length: 0.2 };
+  base.collisions = [{ origin: { xyz: [0, 0, 0], rpy: [0, 0, 0] }, geometry: { type: "ellipsoid", radii: [0.1, 0.2, 0.3] } }];
+  page.notify("config", { params: { view_mode: "visual_collision" } });
+  page.notify("model", { generation: 1, model, environments: ENVIRONMENTS });
+  await settle();
+  page.imports.forEach((imp) => imp.resolve());
+  await settle();
+  const cap = page.one("visual-shape:base_link:0");
+  assert.equal(cap.builder.shape, "capsule");
+  assert.equal(cap.builder.radius, 0.03);
+  assert.ok(Math.abs(cap.builder.height - 0.26) < 1e-12, "Babylon's height counts the caps");
+  assert.ok(Math.abs(cap.rotation.x - Math.PI / 2) < 1e-12, "turned from Babylon's Y onto Z");
+  const ell = page.one("collision-shape:base_link:0");
+  assert.equal(ell.builder.shape, "sphere");
+  assert.deepEqual([ell.builder.diameterX, ell.builder.diameterY, ell.builder.diameterZ], [0.2, 0.4, 0.6]);
+});
+
 test("a mesh file loads once, by its ext, and each link that uses it gets a clone at its own scale", async () => {
   const page = await armPage();
   const stl = page.imports.filter((i) => i.url === "/items/arm/meshes/segment.stl");

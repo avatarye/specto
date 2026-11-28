@@ -321,6 +321,7 @@ export function makeBabylon() {
     // what the page built and with which options (`builder`); line systems keep their lines
     MeshBuilder: {
       CreateSphere(name, opts) { const m = new Mesh(name); m.builder = { shape: "sphere", ...(opts || {}) }; return m; },
+      CreateCapsule(name, opts) { const m = new Mesh(name); m.builder = { shape: "capsule", ...(opts || {}) }; return m; },
       CreateBox(name, opts) { const m = new Mesh(name); m.builder = { shape: "box", ...(opts || {}) }; return m; },
       CreateCylinder(name, opts) { const m = new Mesh(name); m.builder = { shape: "cylinder", ...(opts || {}) }; return m; },
       CreateLineSystem(name, opts) { const m = new Mesh(name); m.builder = { shape: "lines", ...(opts || {}) }; return m; },

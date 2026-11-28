@@ -17,11 +17,12 @@
   "use strict";
   const DEG = 180 / Math.PI;
   const MOVING = { revolute: true, continuous: true, prismatic: true };
-  const LETTER = { revolute: "R", continuous: "C", prismatic: "P", fixed: "F", floating: "FL", planar: "PL" };
+  const LETTER = { revolute: "R", continuous: "C", prismatic: "P", fixed: "F", floating: "FL", planar: "PL", ball: "B" };
   const NO_SLIDER = {
     fixed: "a fixed joint does not move",
     floating: "a floating joint has six degrees of freedom: no slider in this view",
     planar: "a planar joint moves in a plane: no slider in this view",
+    ball: "a ball joint has three degrees of freedom: no slider in this view",
   };
   const FALLBACK = { revolute: [-Math.PI, Math.PI], prismatic: [-1, 1] };   // a joint without limits
 

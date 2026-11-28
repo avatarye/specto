@@ -8,7 +8,8 @@
  * joint values (mimic joints follow their masters); `params` the view's params;
  * `port:camera` and `port:selection` move the camera and the selection without an echo.
  *
- * Geometry: box, cylinder and sphere through MeshBuilder (URDF's cylinder stands on Z);
+ * Geometry: box, cylinder and sphere through MeshBuilder (URDF's cylinder stands on Z),
+ * and MJCF's capsule and ellipsoid (ADR 0035);
  * meshes through Babylon's loaders by `ext` (stl, obj, glb, gltf), each file loaded once
  * and cloned per use (the clones share its geometry); collision geometry built the first
  * time a collision mode shows. A mesh that is missing (url null) or fails to load draws a
@@ -357,6 +358,17 @@
       return c;
     }
     if (g.type === "sphere") return BABYLON.MeshBuilder.CreateSphere(name, { diameter: 2 * (g.radius || 0.05), segments: 24 }, scene);
+    // MJCF's shapes (ADR 0035): a capsule's length is its cylinder part, along Z
+    if (g.type === "capsule") {
+      const r = g.radius || 0.05;
+      const c = BABYLON.MeshBuilder.CreateCapsule(name, { radius: r, height: (g.length || 0) + 2 * r, tessellation: 32, capSubdivisions: 8 }, scene);
+      c.rotation = new BABYLON.Vector3(Math.PI / 2, 0, 0);
+      return c;
+    }
+    if (g.type === "ellipsoid") {
+      const e = g.radii || [0.05, 0.05, 0.05];
+      return BABYLON.MeshBuilder.CreateSphere(name, { diameterX: 2 * e[0], diameterY: 2 * e[1], diameterZ: 2 * e[2], segments: 24 }, scene);
+    }
     return null;
   }
 
@@ -1560,6 +1572,8 @@
     if (g.type === "box") return ["box " + vec(g.size), false];
     if (g.type === "cylinder") return ["cylinder r " + fmt(g.radius) + " l " + fmt(g.length), false];
     if (g.type === "sphere") return ["sphere r " + fmt(g.radius), false];
+    if (g.type === "capsule") return ["capsule r " + fmt(g.radius) + " l " + fmt(g.length), false];
+    if (g.type === "ellipsoid") return ["ellipsoid " + vec(g.radii), false];
     const sc = g.scale && g.scale.some(function (x) { return x !== 1; }) ? " x " + vec(g.scale) : "";
     const what = g.uri ? g.uri : "mesh ." + (g.ext || "?");
     return g.url ? [what + sc + " ok", false] : [what + " missing", true];
