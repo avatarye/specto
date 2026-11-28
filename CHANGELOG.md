@@ -36,6 +36,15 @@ the release and move on their own schedule.
   to the new amber `warn`, with one note per cause; `snap` lists each one. The agent
   poses the robot through `params.joints` (radians and metres), and a slider release is
   one undo step.
+- A `3d` view places each of its items on its own (ADR 0034): `params.placements`, by
+  item key, sets an item's up (`+x -x +y -y +z -z`, the item axis that points up),
+  rotation (degrees about X, then Y, then Z), scale and position. Gaussian splats from
+  different tools, which disagree on their up, can now stand side by side. The VIEW
+  panel's Placement group stands the selected item on an up preset, turns it 90 degrees
+  about an axis or resets it; Babylon's gizmos move, turn (Shift snaps to 15 degrees)
+  and scale it, and letting go is one undo step. The agent sets the same param. Picking
+  a point cloud now lands where the point is drawn: under the view-wide `up: z` a click
+  used to miss, or mark the wrong point.
 - The agent icon's idle blink runs only while the Specto window is the active one. Every
   blink made the idle window draw, and on macOS the GPU driver holds a render pool for
   each burst: about 290 MB of physical footprint for a second, every 4-7 s, in an app no
