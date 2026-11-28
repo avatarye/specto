@@ -563,11 +563,16 @@ before. Thumbnails and posters never open an audio device.
   written for it) and `snap`'s `fallback_reason` name what is missing, and one notice
   says so. A disabled or faked capability is a fallback someone asked for: it says
   nothing. Data kinds: `image2d image_seq video_ref pointcloud mesh splat usd_stage_ref
-  geojson json text code markdown table message_stream pose_track joint_track urdf`
+  geojson json text code markdown table message_stream pose_track joint_track urdf mjcf`
   (`urdf`: a `.urdf` robot description, behind `@urdf`, ADR 0029; `code`: a source
   file, kinds `code, text`, behind `@code`, by extension or, for a file without one, by
   the locator's `names` (`dockerfile`, `makefile`), ADR 0035; `kind_key` gives what a
-  file's kinds are looked up by). `joint_track`
+  file's kinds are looked up by; `mjcf`: MuJoCo's model format, every `.xml` by
+  extension behind `@mjcf`, ADR 0035: its locator carries a content test,
+  `LocatorManifest.content` naming one of `kinds.CONTENT_TESTS`, and
+  `PluginRegistry.typed_view_for(path, head)` counts such a locator only when the file's
+  first `HEAD_BYTES` pass it, so a double-click opens the urdf view for an `.xml` whose
+  root element is `<mujoco>` and for no other). `joint_track`
   (`specto_readers.joint_track`): a CSV or Parquet table, one time column plus one column
   per joint, located as a track only when its header (or schema) has a numeric time
   column and another numeric column (a locator may refuse an item by content in
@@ -894,10 +899,14 @@ register_factory(SimpleFactory("gallery", GalleryHost, plugin=GALLERY_PLUGIN))
   on a share serve its own files; `under(path, roots)` is the lexical scope test. The
   urdf resolver uses `path_refusal`, `file_uri_path` and `under`.
 - URDF view (SPEC-43, ADR 0029, `specto_app.views.urdf_view`): `UrdfHost` is a web host
-  (`urdf/index.html`, Babylon.js) for one robot. It parses the shown `.urdf` item on the
+  (`urdf/index.html`, Babylon.js) for one robot. It parses the shown `.urdf` item, or
+  `.xml` item (MuJoCo's MJCF, ADR 0035), on the
   job manager (`specto_readers.urdf.served_robot`: `build_robot(path, package_paths,
-  search_roots, environ, text, cache_dir) -> {model, files, uses, converted, packages,
-  scope, actuated, parse_ms}`, then the load check below; `uses` lists per file role the
+  search_roots, environ, text, cache_dir) -> {model, format, notes, files, uses, converted,
+  packages, scope, actuated, parse_ms}`, then the load check below; the root element says
+  the format, `<robot>` a URDF and `<mujoco>` an MJCF, which `specto_readers.mjcf.mjcf_model`
+  reads into the same model; `notes` lists what an MJCF holds that is not shown and joins
+  the health notes; `uses` lists per file role the
   references it answers, `converted` the GLBs its DAEs converted to, `scope` the
   folders any other served file lies in: `parse_urdf` on the
   standard library's `xml.etree`, refusing any DOCTYPE or entity declaration, the

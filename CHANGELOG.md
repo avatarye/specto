@@ -24,6 +24,20 @@ the release and move on their own schedule.
   source; 0 lifts the cap). Uncapped, Storm drew a small view thousands of times a
   second in bursts between idles while the camera was dragged, which made some
   MacBooks' power coils whine; the paced load is even and two frames stay in flight.
+- The urdf view shows MuJoCo's MJCF (ADR 0035): an `.xml` whose root element is
+  `<mujoco>` opens in it on a double-click (any other `.xml` opens as before), and
+  `canvas.open_file` does the same. Specto reads it with the standard library, nothing of
+  MuJoCo: bodies as links under a `world` root, a body's joints as a chain, `<include>`
+  files, `<default>` classes with `childclass`, `<frame>`, the compiler's `angle`,
+  `eulerseq`, `autolimits`, `meshdir`, `texturedir` and `assetdir`, every orientation form
+  and `fromto`. Box, sphere, cylinder, capsule and ellipsoid geoms and STL or OBJ mesh
+  assets draw; a geom is a visual by its group (0-2) and a collision by its contact bits.
+  `params.joints` takes MuJoCo's qpos, in radians and metres (a joint's `ref` included);
+  a linear joint equality is a mimic; free and ball joints get no slider. Files come only
+  from the project, never the network, and a DOCTYPE is refused, as for a URDF. Plane and
+  height-field geoms and the elements that add bodies (`replicate`, `attach`, `composite`,
+  `flexcomp`) are not shown and say so in health. Viewing and posing only: no physics.
+  `tools/fetch_sample_robot.py --sample panda` fetches a public MJCF robot to look at.
 - A robot's COLLADA visuals stand where the URDF puts them. The urdf view shows a DAE
   through its converted GLB, which is Y up, and drew it unturned in the link's Z-up frame:
   a UR5's links lay on their sides, apart from each other, while its STL colliders were

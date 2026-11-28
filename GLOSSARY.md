@@ -244,8 +244,12 @@ A selection key that names lines of an item: `<item key>#L<a>-L<b>`, or `<item k
 _Avoid_: line range (in keys), anchor, permalink
 
 **URDF view**:
-A view type (`urdf`, viewer role, never the root view) showing one robot description (`.urdf`) in a Babylon.js page beside the 3d view's: its links and joints in the ROBOT panel (links nested under the joints that hold them, a slider per moving joint), its pose by its pose source (a joint track, `params.joints` in radians and metres, or the zero pose), the 3d view's camera, environment and VIEW panel. Its meshes resolve through the package resolver; one not found draws as a placeholder and turns health to warn. Specto only views URDF: it never edits one (ADR 0029).
+A view type (`urdf`, viewer role, never the root view) showing one robot description (a `.urdf`, or an MJCF) in a Babylon.js page beside the 3d view's: its links and joints in the ROBOT panel (links nested under the joints that hold them, a slider per moving joint), its pose by its pose source (a joint track, `params.joints` in radians and metres, or the zero pose), the 3d view's camera, environment and VIEW panel. Its meshes resolve through the package resolver; one not found draws as a placeholder and turns health to warn. Specto only views URDF: it never edits one (ADR 0029).
 _Avoid_: robot view, URDF viewer (in prose), 3d view mode
+
+**MJCF**:
+MuJoCo's robot model format: an `.xml` file whose root element is `<mujoco>` (data kind `mjcf`, alias `@mjcf`). The URDF view shows one as it shows a URDF: bodies as links, a body's joints as a chain of joints, geoms as visuals and collisions, posed through `params.joints` in MuJoCo's qpos units (radians and metres). Its meshes are found under its `meshdir`, inside the project only. Specto views and poses it; it does not run its physics (ADR 0035).
+_Avoid_: MuJoCo file, mujoco view, scene (for the model file)
 
 **Package resolver**:
 How the URDF view finds the files a URDF names (`package://<name>/...`, `file://`, relative paths): `params.package_paths` first, then the nearest `package.xml` naming the package (up from the URDF, then the project's folders), then `ROS_PACKAGE_PATH` and `AMENT_PREFIX_PATH`, and a relative path next to the URDF. It never guesses by stripping the `package://<name>/` prefix, never reaches out of a package folder and never fetches over the network; what it cannot find is listed with its cause, and only mesh and image files it finds are served (ADR 0029).
