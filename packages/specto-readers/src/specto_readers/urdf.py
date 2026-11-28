@@ -168,10 +168,10 @@ def _refuse(*_args: Any) -> None:
     raise _Refused
 
 
-def safe_xml(data: bytes, name: str = "the file") -> ET.Element:
+def safe_xml(data: bytes, name: str = "the file", what: str = "a URDF") -> ET.Element:
     """``data`` parsed by ``xml.etree``, after an expat pass that refuses any DOCTYPE
-    or entity declaration (a URDF never needs one; nothing is expanded) and reports a
-    document that is not well-formed. Raises ``UrdfError``."""
+    or entity declaration (``what``, a URDF or an MJCF, never needs one; nothing is
+    expanded) and reports a document that is not well-formed. Raises ``UrdfError``."""
     probe = expat.ParserCreate()
     probe.StartDoctypeDeclHandler = _refuse
     probe.EntityDeclHandler = _refuse
@@ -181,7 +181,7 @@ def safe_xml(data: bytes, name: str = "the file") -> ET.Element:
         probe.Parse(data, True)
     except _Refused:
         raise UrdfError(
-            f"{name} declares a DOCTYPE or an entity; a URDF needs neither, so Specto "
+            f"{name} declares a DOCTYPE or an entity; {what} needs neither, so Specto "
             "does not read it"
         ) from None
     except expat.ExpatError as e:
@@ -312,8 +312,10 @@ class PackageResolver:
         package_paths: Mapping[str, str] | Iterable[str] | None = None,
         search_roots: Iterable[str | Path] = (),
         environ: Mapping[str, str] | None = None,
+        what: str = "URDF",
     ) -> None:
         self.urdf = Path(urdf_path).resolve()
+        self.what = what  # the format's name in a cause ("not found next to the MJCF")
         if isinstance(package_paths, Mapping):
             self.by_name = {
                 str(k): Path(str(v))
@@ -416,7 +418,7 @@ class PackageResolver:
         if scope is not None and not under(target, scope):
             return Resolution(None, Cause.OUTSIDE, via)
         if not target.is_file():
-            where = "next to the URDF" if via == "relative" else "at its absolute path"
+            where = f"next to the {self.what}" if via == "relative" else "at its absolute path"
             return Resolution(None, f"not found {where}", via)
         return Resolution(str(target), None, via)
 
@@ -672,25 +674,36 @@ def parse_urdf(
     that is not a readable URDF: not XML, a DOCTYPE or entity, no ``<robot>``, a nameless
     or duplicate link or joint, a joint of an unknown type or between links the robot
     does not have, a mimic of a joint it does not have, a number that is not one."""
+    data, label = _read(source, text, label)
+    return _urdf_model(safe_xml(data, label), label)
+
+
+def _read(
+    source: str | Path | bytes | None, text: str | bytes | None, label: str | None
+) -> tuple[bytes, str]:
+    """A robot description's bytes and the name errors call it by, read once and never
+    past ``MAX_BYTES``."""
     if text is not None:
         source = text.encode("utf-8") if isinstance(text, str) else text
     if source is None:
         raise UrdfError("no URDF given (a path, its bytes or text=)")
     if isinstance(source, bytes):
-        data = source
         label = label or "the URDF"
-        if len(data) > MAX_BYTES:
+        if len(source) > MAX_BYTES:
             raise UrdfError(f"{label} is over {MAX_BYTES // (1024 * 1024)} MB; not a URDF")
-    else:
-        path = Path(source)
-        label = label or path.name
-        try:
-            if path.stat().st_size > MAX_BYTES:
-                raise UrdfError(f"{label} is over {MAX_BYTES // (1024 * 1024)} MB; not a URDF")
-            data = path.read_bytes()
-        except OSError as e:
-            raise UrdfError(f"cannot read {label}: {e.strerror or e}") from None
-    root = safe_xml(data, label)
+        return source, label
+    path = Path(source)
+    label = label or path.name
+    try:
+        if path.stat().st_size > MAX_BYTES:
+            raise UrdfError(f"{label} is over {MAX_BYTES // (1024 * 1024)} MB; not a URDF")
+        return path.read_bytes(), label
+    except OSError as e:
+        raise UrdfError(f"cannot read {label}: {e.strerror or e}") from None
+
+
+def _urdf_model(root: ET.Element, label: str) -> dict[str, Any]:
+    """``parse_urdf``'s model from the parsed document."""
     if root.tag != "robot":
         raise UrdfError(f"{label} is not a URDF (its root element is <{root.tag}>)")
     named: dict[str, tuple[Vec | None, str | None]] = {}
@@ -802,6 +815,10 @@ class _Files:
             ref.deferred = True
         self.refs.append(ref)
 
+    def refuse(self, kind: RefKind, link: str, uri: str, cause: str) -> None:
+        """A reference the parse itself found missing (an MJCF mesh that is not a file)."""
+        self.refs.append(_Ref(kind, link, uri, {}, cause=cause))
+
     def scope(self) -> list[Path]:
         """Where a served file may lie: the project and the packages this parse found."""
         return [*self.project, *(folder for folder, _via in self.resolver.packages.values())]
@@ -878,10 +895,14 @@ def build_robot(
     cache_dir: str | Path | None = None,
     progress: Any = None,
 ) -> dict[str, Any]:
-    """Parse ``path`` and resolve its files: ``{model, files, uses, converted, packages,
-    scope, actuated, parse_ms}`` (module docstring; ``uses``: per role of ``files``, the
-    references it answers, ``{link, kind, uri}``; ``converted``: the DAEs' GLBs, which may
-    lie in the cache; ``scope``: the folders any other served file lies in). With
+    """Parse ``path`` and resolve its files: ``{model, format, notes, files, uses,
+    converted, packages, scope, actuated, parse_ms}`` (module docstring; ``uses``: per
+    role of ``files``, the references it answers, ``{link, kind, uri}``; ``converted``: the
+    DAEs' GLBs, which may lie in the cache; ``scope``: the folders any other served file
+    lies in). The file's root element says what it is, never its name (ADR 0035):
+    ``<robot>`` is a URDF, ``<mujoco>`` an MJCF, read by ``specto_readers.mjcf`` into the
+    same model (``format``: ``urdf`` or ``mjcf``; ``notes``: what an MJCF holds that is not
+    shown). With
     ``text`` (xacro's expanded URDF, SPEC-43.3) the XML is that text, and ``path`` (the
     file it came from) still anchors relative mesh paths and the walk up to the nearest
     package.xml. ``search_roots`` is the project (none: the URDF's own folder).
@@ -890,18 +911,40 @@ def build_robot(
     start = time.perf_counter()
     if progress:
         progress(0.0, "parsing")
-    model = parse_urdf(text=text, label=Path(path).name) if text is not None else parse_urdf(path)
     roots = [Path(r) for r in search_roots]
-    resolver = PackageResolver(
-        path, package_paths=package_paths, search_roots=roots, environ=environ
-    )
     project = [r.resolve() for r in roots] or [Path(path).resolve().parent]
+    data, label = _read(None if text is not None else path, text, Path(path).name)
+    root = safe_xml(data, label, "a robot description")
+    notes: list[str] = []
+    if root.tag == "mujoco" and text is None:
+        from .mjcf import mjcf_model  # it imports this module
+
+        fmt = "mjcf"
+        model = mjcf_model(root, path, scope=project)
+        notes = model.pop("notes")
+    elif root.tag == "robot" or text is not None:
+        fmt = "urdf"
+        model = _urdf_model(root, label)
+    else:
+        raise UrdfError(
+            f"{label} is neither a URDF (<robot>) nor an MJCF (<mujoco>): its root "
+            f"element is <{root.tag}>"
+        )
+    resolver = PackageResolver(
+        path,
+        package_paths=package_paths,
+        search_roots=roots,
+        environ=environ,
+        what=fmt.upper(),
+    )
     files = _Files(resolver, cache_dir, project)
     for link in model["links"]:
         for kind, shapes in (("visual", link["visuals"]), ("collision", link["collisions"])):
             for shape in shapes:
                 geo = shape["geometry"]
-                if geo["type"] == "mesh":
+                if geo["type"] == "mesh" and "cause" in geo:  # decided by the parse
+                    files.refuse(RefKind(kind), link["name"], geo["uri"], geo.pop("cause"))
+                elif geo["type"] == "mesh":
                     files.take(RefKind(kind), link["name"], geo["uri"], geo)
                 mat = shape.get("material")
                 if mat is not None and "texture" in mat:
@@ -913,6 +956,8 @@ def build_robot(
         progress(1.0, f"{len(model['links'])} links, {len(joints)} joints")
     return {
         "model": model,
+        "format": fmt,
+        "notes": notes,
         "files": files.served,
         "uses": files.uses,
         "converted": files.converted(),

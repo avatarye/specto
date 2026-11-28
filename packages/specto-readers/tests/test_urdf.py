@@ -198,7 +198,7 @@ def test_continuous_joints_and_defaults(tmp_path: Path):
 
 
 def test_a_file_that_is_not_a_urdf_is_an_error(tmp_path: Path):
-    with pytest.raises(UrdfError, match="not a URDF"):
+    with pytest.raises(UrdfError, match="neither a URDF"):
         build_robot(write(tmp_path / "x.urdf", "<notarobot/>"))
     with pytest.raises(UrdfError):
         build_robot(write(tmp_path / "y.urdf", "<robot name='r'><link"))
