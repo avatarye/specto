@@ -15,6 +15,10 @@ the release and move on their own schedule.
 
 ## Unreleased
 
+- The usd view draws at most 60 frames a second while it moves (`--max-fps` on the usd
+  source; 0 lifts the cap). Uncapped, Storm drew a small view thousands of times a
+  second in bursts between idles while the camera was dragged, which made some
+  MacBooks' power coils whine; the paced load is even and two frames stay in flight.
 - A new `urdf` view shows one robot description (SPEC-43.1, ADR 0029; the page is
   SPEC-43.2). A double-click on a `.urdf` opens it. Specto parses the file with the
   standard library (no new dependency; a DOCTYPE or entity declaration is refused) and

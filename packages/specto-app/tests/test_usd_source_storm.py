@@ -261,3 +261,20 @@ def test_set_time_renders_the_stage_at_that_time(source, tmp_path):
         assert source.call("state")["timecode"] == 48.0
     finally:
         reader.close()
+
+
+def test_storm_steps_at_most_60_times_a_second_while_the_view_moves(tmp_path, stage_file):
+    # a small view Storm draws in a few ms is still paced: an even load while the camera
+    # moves, not bursts of it (some MacBooks' power coils whine with those)
+    argv = [sys.executable, "-m", "specto_app.usd.source", "--renderer", "storm"]
+    argv += ["--openusd", openusd_prefix(), "--width", str(W), "--height", str(H)]
+    argv += ["--settle-steps", "1000000"]
+    env = {**os.environ, "PXR_USD_WINDOWS_DLL_PATH": str(tmp_path)}
+    src = control.FrameSourceProcess.spawn(argv, env=env)
+    try:
+        load(src, stage_file).close()
+        before = src.call("state")["steps"]
+        time.sleep(1.0)
+        assert 30 <= src.call("state")["steps"] - before <= 70
+    finally:
+        src.close()

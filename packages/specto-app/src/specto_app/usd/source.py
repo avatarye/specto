@@ -4,7 +4,8 @@ ovrtx, :mod:`.rtx`; ``storm``: Hydra Storm, :mod:`.storm`, #143) and writes the 
 into the frame ring.
 
     python -m specto_app.usd.source --renderer rtx|storm [--width 1920] [--height 1080]
-        [--max-pixels N] [--name specto-usd-<pid>] [--settle-steps N] [--log-file F]
+        [--max-pixels N] [--name specto-usd-<pid>] [--settle-steps N] [--max-fps 60]
+        [--log-file F]
         [--openusd PREFIX] [--texture-streaming async|sync|off] [--fresh-renderer]
 
 rtx reads the stage with usd-core (the rtx extra); storm with the OpenUSD imaging build
@@ -93,6 +94,8 @@ initialization error or a native process exit before construction succeeds.
 
 Frames: two steps in flight (48 fps against 39 synchronous at 1080p in the spike), each
 mapped to the CPU (Storm: read into a PBO) and copied into the ring's free slot in place.
+Steps are paced at ``--max-fps`` (60; 0 lifts it, :mod:`.pace`): an even load, not bursts
+between idles, while the camera moves.
 Stepping stops ``--settle-steps`` steps after the last change (camera, size, load,
 resume; rtx 120 for TAA and DLSS to converge, storm a few), so an idle view costs no
 GPU. A failed step is ``health {state: error, restartable: true}``; the
@@ -129,6 +132,7 @@ from . import skies
 from .autorelease import autorelease_pool
 from .load_timings import LoadTimings
 from .nav import CameraState, Nav, usd_camera
+from .pace import MAX_FPS, Pace
 
 #: a USD time step on of at most this many seconds plays (the simulation advances with
 #: it); a longer one is a jump
@@ -251,6 +255,7 @@ class UsdSource:
         self.width, self.height = capped(args.width, args.height, self.max_pixels)
         settle = args.settle_steps if args.settle_steps is not None else SETTLE_STEPS[self.kind]
         self.settle_steps = max(1, settle)
+        self.pace = Pace(getattr(args, "max_fps", MAX_FPS))
         self.make_renderer = make_renderer
         self.fresh_renderer = bool(getattr(args, "fresh_renderer", False))
         # where the current load's time goes (seconds, SPEC-27): sent as ``load_timings``
@@ -979,8 +984,14 @@ class UsdSource:
 
     def _step(self) -> None:
         while len(self._inflight) < IN_FLIGHT and self._wants_steps():
+            # the pace: at most an interval's wait, with the frames before still in flight
+            wait = self.pace.wait(time.perf_counter())
+            if wait:
+                time.sleep(wait)
             delta, self._delta = self._delta, None
-            self._inflight.append((self.renderer.submit(delta), time.perf_counter()))
+            now = time.perf_counter()
+            self.pace.took(now)
+            self._inflight.append((self.renderer.submit(delta), now))
             self._budget -= 1
         self._warn()
         if self._inflight:
@@ -1090,6 +1101,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--max-pixels", type=int, default=MAX_PIXELS)
     ap.add_argument("--name", default="")
     ap.add_argument("--settle-steps", type=int, default=None, help="default: by renderer")
+    ap.add_argument("--max-fps", type=float, default=MAX_FPS, help="steps a second; 0: no cap")
     ap.add_argument("--log-file", default="", help="the renderer's log (default: temp folder)")
     ap.add_argument("--openusd", default="", help="storm: the OpenUSD imaging build's folder")
     ap.add_argument("--texture-streaming", default="async", choices=("async", "sync", "off"))

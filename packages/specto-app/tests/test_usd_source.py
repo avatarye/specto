@@ -300,6 +300,38 @@ def test_a_paused_view_does_not_step(fake, stage_file):
         src.close()
 
 
+def steps_in(src: control.FrameSourceProcess, seconds: float) -> int:
+    before = src.call("state")["steps"]
+    time.sleep(seconds)
+    return src.call("state")["steps"] - before
+
+
+def test_stepping_is_paced_at_60_fps_by_default(fake, stage_file):
+    # a step the renderer finishes at once still waits its turn: no bursts of GPU load
+    # between idles while the camera moves (they make some laptops' coils whine)
+    src = spawn(fake, "--settle-steps", "1000000")
+    try:
+        load(src, stage_file)
+        assert 40 <= steps_in(src, 1.0) <= 70
+    finally:
+        src.close()
+
+
+def test_max_fps_sets_the_pace_and_zero_lifts_it(fake, stage_file):
+    src = spawn(fake, "--settle-steps", "1000000", "--max-fps", "20")
+    try:
+        load(src, stage_file)
+        assert 12 <= steps_in(src, 1.0) <= 26
+    finally:
+        src.close()
+    src = spawn(fake, "--settle-steps", "1000000", "--max-fps", "0")
+    try:
+        load(src, stage_file)
+        assert steps_in(src, 1.0) > 150
+    finally:
+        src.close()
+
+
 def test_a_failed_step_is_a_restartable_error_and_restart_recovers(fake, stage_file):
     src = spawn(fake, "--settle-steps", "20", FAKE_OVRTX_FAIL_STEPS="3")
     try:
