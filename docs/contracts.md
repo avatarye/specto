@@ -1069,7 +1069,10 @@ register_factory(SimpleFactory("gallery", GalleryHost, plugin=GALLERY_PLUGIN))
   prompts and hands them to the existing `receive_peer` auto/ask/off path. Sender
   identity is unverified and grants no approval. Acceptance is transport acceptance,
   not execution or completion.
-- Explicit `--agent claude` retains `ClaudeAgentSession` over the Claude Agent SDK
+- The default `--agent auto` (`specto_app.prompt.choose`) takes Copilot when it is
+  installed, else Claude Code, else none: the agent icon starts in error with the
+  reason. An explicit `--agent copilot` or `--agent claude` never falls back.
+- `--agent claude` (or `auto` without Copilot) runs `ClaudeAgentSession` over the Claude Agent SDK
   (`claude-agent-sdk`), on a qasync loop shared with Qt (the welcome screen owns the
   same loop and hands it to the app it starts). `ClaudeAgentOptions`: `permission_mode=
   "auto"`, `allowed_tools=["mcp__specto__*"]` (the six tools as an in-process SDK MCP

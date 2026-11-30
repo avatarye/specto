@@ -35,10 +35,11 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--offscreen", action="store_true", help="offscreen platform (tests)")
     ap.add_argument(
         "--agent",
-        default="copilot",
+        default="auto",
         metavar="SPEC",
-        help="the window's agent (the S icon): copilot (default), claude (legacy), or "
-        "scripted:<script.json> (a scripted agent, GUI flows)",
+        help="the window's agent (the S icon): auto (default: GitHub Copilot when installed, "
+        "else Claude Code, else none), copilot, claude, or scripted:<script.json> (a "
+        "scripted agent, GUI flows)",
     )
     ap.add_argument(
         "--test-driver",
@@ -84,7 +85,7 @@ def passthrough_flags(args: argparse.Namespace) -> list[str]:
         out.append("--no-serve")
     if args.offscreen:
         out.append("--offscreen")
-    if args.agent != "copilot":
+    if args.agent != "auto":
         out += ["--agent", args.agent]
     if args.test_driver:
         out.append("--test-driver")

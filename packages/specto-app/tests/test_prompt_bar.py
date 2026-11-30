@@ -400,6 +400,37 @@ def test_the_app_s_claude_session_gets_the_reference_built_from_its_own_engine(a
     assert "intaker" in session.reference
 
 
+@pytest.mark.parametrize(
+    ("installed", "agent", "why"),
+    [
+        ({"copilot", "claude"}, "copilot", ""),
+        ({"claude"}, "claude", ""),
+        (set(), "copilot", "neither GitHub Copilot CLI nor Claude Code"),
+    ],
+)
+def test_the_default_agent_is_copilot_else_claude_code_else_an_error(
+    qapp, project, aloop, spin, monkeypatch, installed, agent, why
+):
+    """``auto``, the default: Copilot when installed, Claude Code when only it is, and
+    with neither the S icon starts in error saying so (#162)."""
+    from specto_app.app import SpectoApp
+    from specto_app.prompt import choose
+
+    monkeypatch.setattr(
+        choose, "missing", lambda provider, environ=None: "" if provider in installed else "no"
+    )
+    a = SpectoApp(project, jobs="inline", web=False, offscreen=True, serve=False, loop=aloop)
+    try:
+        assert a.agent == agent
+        factory = a._session_factory()
+        assert why in str(getattr(factory, "unavailable", ""))
+        if not why:
+            assert not getattr(factory, "unavailable", "")
+    finally:
+        a.close()
+        spin(20)
+
+
 def test_a_turn_that_saves_a_skill_shows_it_in_the_strip_with_open_and_undo(app, aspin, spin):
     """#161: the agent saves a project skill; the strip says "saved skill specto:<name>"
     with Open (the file, rendered as markdown) and Undo (the previous file back, one

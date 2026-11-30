@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import importlib.util
 import os
 import warnings
 from collections.abc import Callable
@@ -70,6 +69,7 @@ from .launchers.book import book_for
 from .launchers.watch import LauncherWatch
 from .menu.shell import ContextMenus
 from .notices import Notices
+from .prompt import choose
 from .prompt.bar import PromptBar, SessionFactory
 from .qt_setup import install_image_provider, install_qml, install_scheme_handler, prepare
 from .snap import CANVAS
@@ -247,7 +247,7 @@ class SpectoApp(QObject):
         argv: list[str] | None = None,
         launch_flags: list[str] | None = None,
         remember: bool = True,
-        agent: str | SessionFactory = "copilot",
+        agent: str | SessionFactory = "auto",
         loop: asyncio.AbstractEventLoop | None = None,
         watch_interval_s: float | None = None,
         test_driver: bool = False,
@@ -261,9 +261,18 @@ class SpectoApp(QObject):
         super().__init__()
         self.project = project
         self.launch_flags = list(launch_flags or [])
-        #: ``claude`` (Claude Code over the Agent SDK), ``scripted:<script.json>`` (a
+        #: ``copilot`` or ``claude`` (Claude Code over the Agent SDK), ``auto`` resolved
+        #: to one of them here (``prompt.choose``), ``scripted:<script.json>`` (a
         #: scripted agent, GUI flows) or a session factory (tests)
         self.agent = agent
+        #: why the window's agent cannot run ("" when it can): the icon shows it (#162)
+        self.agent_unavailable = ""
+        if isinstance(agent, str) and agent in (choose.AUTO, *choose.PROVIDERS):
+            self.agent, self.agent_unavailable = choose.choose(agent)
+            if self.agent_unavailable:
+                print(f"[ERROR] agent: {self.agent_unavailable}")
+            else:
+                print(f"[OK] agent: {self.agent}")
         self.loop = loop  # the qasync loop; ``run()`` makes one when none was given
         self.prompt_bar: PromptBar | None = None
         self.walk_stage: WalkStage | None = None
@@ -474,9 +483,10 @@ class SpectoApp(QObject):
 
             path = Path(spec.partition(":")[2]).expanduser().resolve()
             return lambda tools: ScriptedAgentSession.from_file(path, tools)
-        if spec not in ("copilot", "claude"):
+        if spec not in choose.PROVIDERS:
             raise SpectoError(
-                f"unknown agent {spec!r}", fix="--agent copilot or --agent scripted:<script.json>"
+                f"unknown agent {spec!r}",
+                fix="--agent auto, copilot, claude or scripted:<script.json>",
             )
         from .prompt.copilot_session import CopilotAgentSession
         from .prompt.reference import reference_text
@@ -496,9 +506,8 @@ class SpectoApp(QObject):
             )
 
         # the agent icon shows the error from the start when no session can run (#162)
-        package = "copilot" if spec == "copilot" else "claude_agent_sdk"
-        if importlib.util.find_spec(package) is None:
-            make.unavailable = f"the {spec} SDK is not installed"  # type: ignore[attr-defined]
+        if self.agent_unavailable:
+            make.unavailable = self.agent_unavailable  # type: ignore[attr-defined]
         return make
 
     def run(self) -> int:

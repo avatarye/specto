@@ -15,6 +15,11 @@ the release and move on their own schedule.
 
 ## Unreleased
 
+- The window's agent defaults to `--agent auto`: GitHub Copilot when it is installed,
+  else Claude Code, else none, with the agent icon in error saying neither is installed
+  (ADR 0032, amended). Before, Copilot was the only default and a machine without it
+  had no agent unless launched with `--agent claude`. An explicit `--agent copilot` or
+  `--agent claude` still runs that one only.
 - The usd view draws at most 60 frames a second while it moves (`--max-fps` on the usd
   source; 0 lifts the cap). Uncapped, Storm drew a small view thousands of times a
   second in bursts between idles while the camera was dragged, which made some

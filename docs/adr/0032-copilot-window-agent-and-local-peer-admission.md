@@ -18,6 +18,12 @@ contracts do not change.
   session first checks connectivity and reconnects/resumes a lost runtime.
   `SPECTO_COPILOT_CLI` selects a particular executable. `--agent claude` retains the
   legacy adapter; scripted agents and external clients are unchanged.
+- Amended 2026-11-29: the default is `--agent auto`. It runs Copilot when it is
+  installed (its SDK imports and its CLI is found), else Claude Code when it is (the
+  SDK imports and a `claude` CLI is found as the legacy adapter looks for one; the
+  SDK's bundled CLI does not count unless `SPECTO_AGENT_CLI=bundled`). With neither
+  installed, the agent icon starts in error saying so, and the window still opens as
+  a viewer. An explicit `--agent copilot` or `--agent claude` never falls back.
 - Only source-qualified Specto custom tools are available. No shell, file editor,
   built-in MCP tools, implicit project/home instructions, repository file hooks or memory are
   enabled. Project `.claude/` and `.specto/` skills are loaded as text; their slash

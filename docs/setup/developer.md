@@ -108,8 +108,10 @@ Keep a compatible CLI such as the verified 1.0.112 alongside a preview installat
 and set `SPECTO_COPILOT_CLI` to that executable for both the app and `check_copilot.py`.
 There is no need to replace a globally installed preview to run Specto.
 
-The default `--agent copilot` streams the window's replies. `--agent claude` retains
-the legacy backend; `--agent scripted:<file.json>` needs neither account.
+The default `--agent auto` runs Copilot when it is installed, else Claude Code (the
+legacy backend), else no agent: the S icon starts in error saying neither is installed.
+`--agent copilot` or `--agent claude` runs that one only; `--agent scripted:<file.json>`
+needs neither account.
 Copilot resumes `.specto/copilot-agent-session.json`, independently of the legacy
 Claude pointer. A refused resume/sign-in is shown in the thread; New session resets
 only the selected provider.
@@ -337,7 +339,7 @@ uv run --extra rtx --extra storm specto --help                   # the CLI
 
 `specto-app --help` lists the flags: `--inline-jobs` (no worker pool, for debugging),
 `--workers N`, `--no-web`, `--no-serve`, `--offscreen` (tests), `--host-module MODULE`,
-`--agent copilot|claude|scripted:<script.json>` (the window's agent) and `--test-driver` (the GUI
+`--agent auto|copilot|claude|scripted:<script.json>` (the window's agent) and `--test-driver` (the GUI
 flows' driver, section 8; never on without it). `SPECTO_PROJECT` is the same as
 `--project`.
 
@@ -566,7 +568,8 @@ desktop: it clicks.
 
 ## 9. The legacy Claude login
 
-Only `--agent claude` runs Claude Code over the Agent SDK (`specto_app.prompt.session`).
+`--agent claude`, or the default `auto` on a machine without Copilot, runs Claude Code
+over the Agent SDK (`specto_app.prompt.session`).
 For the default Copilot backend, see §1. The
 SDK's bundled CLI (`.venv/Lib/site-packages/claude_agent_sdk/_bundled/claude.exe`, 2.1.x)
 reads the same credentials as a normal Claude Code install, `~/.claude/.credentials.json`
