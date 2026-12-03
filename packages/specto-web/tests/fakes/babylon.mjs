@@ -82,7 +82,7 @@ export class Color3 {
   static White() { return new Color3(1, 1, 1); }
 }
 export class Color4 { constructor(r, g, b, a) { this.r = r; this.g = g; this.b = b; this.a = a; } }
-// the urdf page (SPEC-43.2) sets rotations as quaternions: kept as given, no arithmetic
+// rotations as quaternions [x, y, z, w] (the urdf page, SPEC-43.2; the 3d placements)
 export class Quaternion {
   constructor(x = 0, y = 0, z = 0, w = 1) { this.x = x; this.y = y; this.z = z; this.w = w; }
   asArray() { return [this.x, this.y, this.z, this.w]; }
@@ -158,7 +158,6 @@ export function makeBabylon() {
       if (directOnly !== false) return this.children;
       return this.children.flatMap((c) => [c, ...c.getChildMeshes(false)]);
     }
-    computeWorldMatrix() { return {}; }
     getAbsolutePosition() { return this.position.clone(); }
     // Babylon's clone: the subtree again under newParent; a mesh clone shares its geometry
     clone(name, newParent) {
@@ -309,7 +308,6 @@ export function makeBabylon() {
     get attachedNode() { return this.attached; }
     attachToNode(node) { this.attached = node; }
   }
-  class Quaternion { constructor(x, y, z, w) { this.x = x; this.y = y; this.z = z; this.w = w; } }
   const babylon = {
     Quaternion, GizmoManager, gizmoManagers,
     Vector3, Color3, Color4, TransformNode, Mesh, GaussianSplattingMesh, VertexBuffer, StandardMaterial, PBRMaterial,
@@ -327,7 +325,6 @@ export function makeBabylon() {
       CreateCylinder(name, opts) { const m = new Mesh(name); m.builder = { shape: "cylinder", ...(opts || {}) }; return m; },
       CreateLineSystem(name, opts) { const m = new Mesh(name); m.builder = { shape: "lines", ...(opts || {}) }; return m; },
     },
-    Quaternion,
     Texture: class { constructor(url) { this.url = url; created.push(this); } dispose() { this.disposed = true; } },
     // the loaders' static switches and hooks the page sets (SPEC-42); _GetTexture answers
     // the texture URL it was handed
