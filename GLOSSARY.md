@@ -158,7 +158,7 @@ The expensive half of a reader: it turns a located item into pixels, points, tex
 _Avoid_: reader, loader, codec
 
 **Joint track**:
-A robot's joint positions over time, per joint name (data kind `joint_track`): a table with a time column and one column per joint, later a bag's joint-state topic. A view shows the sample nearest the clock's time, never an interpolated one.
+A robot's joint positions over time, per joint name (data kind `joint_track`): a table with a time column and one column per joint, later a bag's joint-state topic. A view shows the sample nearest the clock's time, never an interpolated one. Its values are never clamped into the joint's limits: a track shows what was recorded, and the samples beyond the limits are counted for a health note (ADR 0029 decision 7, amended).
 _Avoid_: trajectory, animation, joint states (for the general case)
 
 **Binding**:
@@ -232,12 +232,20 @@ A view type (`text`, viewer role) showing one short text the canvas document car
 _Avoid_: note (that is a scratch pad page), message view, placeholder
 
 **URDF view**:
-A view type (`urdf`, viewer role, never the root view) showing one robot description (`.urdf`) in a Babylon.js page beside the 3d view's: its links and joints in the ROBOT panel (links nested under the joints that hold them, a slider per moving joint), its pose from `params.joints` (radians and metres) or the zero pose, the 3d view's camera, environment and VIEW panel. Its meshes resolve through the package resolver; one not found draws as a placeholder and turns health to warn. Specto only views URDF: it never edits one (ADR 0029).
+A view type (`urdf`, viewer role, never the root view) showing one robot description (`.urdf`) in a Babylon.js page beside the 3d view's: its links and joints in the ROBOT panel (links nested under the joints that hold them, a slider per moving joint), its pose by its pose source (a joint track, `params.joints` in radians and metres, or the zero pose), the 3d view's camera, environment and VIEW panel. Its meshes resolve through the package resolver; one not found draws as a placeholder and turns health to warn. Specto only views URDF: it never edits one (ADR 0029).
 _Avoid_: robot view, URDF viewer (in prose), 3d view mode
 
 **Package resolver**:
 How the URDF view finds the files a URDF names (`package://<name>/...`, `file://`, relative paths): `params.package_paths` first, then the nearest `package.xml` naming the package (up from the URDF, then the project's folders), then `ROS_PACKAGE_PATH` and `AMENT_PREFIX_PATH`, and a relative path next to the URDF. It never guesses by stripping the `package://<name>/` prefix, never reaches out of a package folder and never fetches over the network; what it cannot find is listed with its cause, and only mesh and image files it finds are served (ADR 0029).
 _Avoid_: filename handler, mesh search, ROS lookup
+
+**Pose source**:
+Where a URDF view's joint values come from, by the pose priority, per joint: the joint track at the clock's time (`track`, shown as recorded), then `params.joints` (`params`, clamped into the limits), then zero (`zero`, clamped too). The view's `pose.source` is `track` while the track sets any joint (the sliders lock and follow it), else `params` when params set any, else `zero`. A slider being dragged is not a source: it moves the robot on the page only, and its release writes `params.joints` as one undo step (ADR 0029).
+_Avoid_: pose mode, joint source, driver
+
+**Inertia box**:
+The box of equivalent inertia of a URDF link: the solid box with the link's mass and principal moments of inertia, on its principal axes at its centre of mass. The URDF view draws one per link with an inertial, translucent and not pickable, when `show_inertia` is on (the VIEW panel's Inertia boxes).
+_Avoid_: inertia ellipsoid, bounding box, collision box
 
 **Scratch pad**:
 The project's one place to keep things while looking (#184): a view type (`scratch`, browser role, at most one per canvas) of named pages (tabs), each page one markdown note `.specto/scratch/<page>.md`, rendered like the markdown view (outline, zoom) and editable in place (a rendered / source toggle, autosaved). What the user drops or pastes there from any view or another app is appended as markdown: text as text, pictures as png files in `<page>.assets/` embedded with `![...]()`, files and prims as links relative to the page, an item from a view as a short quote naming its source; the agent reads and edits the pages with its scratch tools. `pages.json` keeps the order, the names and the active page. It needs no input link (a source of its own, reachable like the project source); the page it shows (`params.page`, else the active page) goes out on `items` (the note, then the files it links) and a clicked file link on `selection`. Every change to a page's text or to the pages is an undo step on the pad's own stack, which shares Ctrl+Z with the canvas in time order; switching pages is navigation. The project node's double-click opens it.
@@ -640,6 +648,10 @@ _Avoid_: signing, allowlist, permission
 **Approval card**:
 A row in the agent thread that a `link.approve` request from the endpoint opens: it names the requester (verified or claimed), the file and the link, and waits for the user's Approve or Dismiss. The request returns pending; the card is the only way it gets approved.
 _Avoid_: approval prompt, consent dialog
+
+**Literal package scan**:
+What Specto reads of a xacro before it runs: the root and the files its literal includes reach, as text and never evaluated, for every literal `$(find name)`, each resolved by the package resolver, so the one Approve lists every package with its folder. An include or `$(find)` built at expansion time is not followed and marks the scan as needing review. The scan grants nothing: each package is approved by the user's click on that Approve, bound to the root's bytes and args, and the expansion checks every `$(find)` against those approvals (`xacro_expand.literal_packages`).
+_Avoid_: dependency scan, package discovery, pre-approval
 
 **Restricted Mode**:
 How untrusted content opens: layout and data load, code does not, and the canvas says so.
