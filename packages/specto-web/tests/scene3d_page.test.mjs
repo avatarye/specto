@@ -1024,3 +1024,20 @@ test("the picked point and its marker move with their item's placement", async (
   gm.gizmos.positionGizmo.onDragObservable.fire();
   assert.ok(near3(marker(), [4, 4, 4]), JSON.stringify(marker()));
 });
+test("a point selected from outside moves alone: the page's own pick of another item keeps its place", async () => {
+  const page = bootPage();
+  await loaded(page, [points("x"), glb("y")]);
+  const marker = () => page.scene.meshes.find((m) => m.name === "pick").position.asArray();
+  const reported = () => { page.handlers.render[0]({ running: true }); return lastReport(page); };
+  // the page picks mesh y; then a point of cloud x arrives on the selection port
+  page.notify("picked", { item: "y", index: null, position: [1, 0, 0] });
+  await settle();
+  page.notify("port:selection", { keys: ["x#1"] });
+  await settle();
+  page.notify("params", { placements: { x: { position: [1, 2, 3] } } });
+  await settle();
+  assert.ok(near3(marker(), [1, 2, 3]), "the marked point moves with x: " + JSON.stringify(marker()));
+  const p = reported().picked;
+  assert.equal(p.item, "y");
+  assert.ok(near3(p.position, [1, 0, 0]), "y's pick is not moved to x's point: " + JSON.stringify(p.position));
+});

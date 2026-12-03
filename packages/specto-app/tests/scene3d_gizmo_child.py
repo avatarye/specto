@@ -194,7 +194,7 @@ def main() -> int:
             loc = ask("loc2", LOCATE)
             if loc is not None:
                 h = loc["hits"][0]
-                gesture(h["px"], h["py"], 2, 0, steps=1)  # a short press, inside the slop
+                gesture(h["px"], h["py"], 0, 0, steps=1)  # a press that does not move
                 st.update(phase="after-click", wait=now + 1.0)
         elif ph == "after-click":
             c = ask("click", STATE)

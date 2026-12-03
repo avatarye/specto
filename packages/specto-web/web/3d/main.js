@@ -742,8 +742,12 @@
     if (!at) return;
     marker.position = at;
     const p = at.asArray();
-    if (current && current.position) current = Object.assign({}, current, { position: p });
-    if (picked && picked.position) picked = Object.assign({}, picked, { position: p });
+    // only the pick and selection that name this item move with it
+    const ofItem = function (k) { return String(k).split("#")[0] === pickedAt.id; };
+    if (current && current.position && (current.keys || []).length && current.keys.every(ofItem)) {
+      current = Object.assign({}, current, { position: p });
+    }
+    if (picked && picked.position && picked.item === pickedAt.id) picked = Object.assign({}, picked, { position: p });
     requestRender();
   }
 
