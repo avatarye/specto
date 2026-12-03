@@ -570,7 +570,12 @@ before. Thumbnails and posters never open an audio device.
   `locate`; `ReaderRegistry.locate` then tries the next one); decoded to one time-sorted
   float64 table (seconds first, `NaN` for an empty cell; `meta.columns`, `timeline`,
   `skipped`; at most `MAX_CELLS`); `JointTrack.sample(TimeValue)` gives each joint's
-  nearest sample, never interpolated. No view claims a table by extension: tracks reach
+  nearest sample, never interpolated, and never clamped into the joint's limits:
+  `JointTrack.outside(limits)` counts per joint the samples beyond them (limits with
+  `lower >= upper` bound nothing). `resolve_pose(actuated, track_sample, params_joints,
+  limits) -> Pose {joints, sources, source}` is the pose priority, per joint the track,
+  then `params.joints` (finite numbers only, clamped), then zero (clamped; ADR 0029
+  decision 7). No view claims a table by extension: tracks reach
   a view through a port. xacro (`specto_readers.xacro_expand`) is a code-running path
   (section 10).
 - Intake (`specto-intake`): the intaker's params are the spec (section 2); items are
@@ -723,6 +728,13 @@ serialised and `check_thread` accepts a thread holding it).
 
     A timeout kills the child's process tree; output past its byte caps fails the run.
     Untrusted, it says "xacro needs Approve"; plain URDF always opens.
+
+    The literal package scan (`literal_packages(path, find_package, roots) -> PackageScan`)
+    reads the root and its literal includes as text, never evaluated, for every literal
+    `$(find name)` and resolves each, so one Approve card lists them all before the run;
+    an include or `$(find)` built at expansion time marks the scan `dynamic` (the card
+    says it needs review). It grants nothing: each package is still approved by its own
+    `package_hash` on the user's click, and the expansion checks every `$(find)`.
 
 ## 11. View hosts (specto-app; `specto_app.hosts`)
 

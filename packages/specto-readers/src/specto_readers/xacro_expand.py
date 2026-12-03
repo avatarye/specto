@@ -540,10 +540,11 @@ def literal_packages(
     roots: Iterable[str | Path] = (),
 ) -> PackageScan:
     """Every literal ``$(find name)`` in the xacro root and the files it reaches through
-    literal includes, resolved with ``find_package`` (design amendment 16: one Approve
-    card lists them all before the run). Text only, never evaluated: an include whose
-    filename is built at expansion time (``${...}``, ``$(arg)``, a glob, a non-literal
-    ``$(find)``) is not followed and marks the scan ``dynamic``. Reads go through the
+    literal includes, resolved with ``find_package`` (the literal package scan: one Approve
+    card lists them all before the run; docs/contracts.md section 10). Text only, never
+    evaluated: an include whose filename is built at expansion time (``${...}``,
+    ``$(arg)``, a glob, a non-literal ``$(find)``) is not followed and marks the scan
+    ``dynamic``. Reads go through the
     same checks as the expansion (``_read_checked``: the root's folder, ``roots`` and the
     found package folders; device and network paths refused); a file that cannot be read
     is skipped, the expansion reports it.

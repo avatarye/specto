@@ -29,15 +29,18 @@ per joint name, read from a table and sampled at the global clock's time.
   stamp to the **first row**. Before the first and after the last sample the end
   samples show. A joint whose cell is empty (``NaN``) at a row is not reported there:
   it shows its own **nearest valid sample**. Values are never clamped into the joint's
-  limits (design amendment 17); :meth:`JointTrack.outside` counts the samples beyond them.
+  limits (ADR 0029 decision 7, amended); :meth:`JointTrack.outside` counts the samples
+  beyond them.
 """
 
 from __future__ import annotations
 
 import csv
 import io
+import math
 import re
 from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
 from pathlib import PurePath
 from typing import Any, Literal
 
@@ -330,18 +333,22 @@ class JointTrack:
         t = float(value.t)
         return {name: _nearest(times, values, t) for name, (times, values) in self._columns.items()}
 
-    def outside(self, limits: Mapping[str, tuple[float, float]]) -> int:
-        """How many samples lie outside their joint's ``(lower, upper)`` limits: a health
-        note counts them. Values are never clamped (design amendment 17: a track shows
-        what was recorded); joints without limits (continuous) or unknown names count
-        nothing."""
-        total = 0
+    def outside(self, limits: Mapping[str, tuple[float, float]]) -> dict[str, int]:
+        """Per joint, how many samples lie outside its ``(lower, upper)`` limits (only the
+        joints with any; their sum is the total): a health note counts them. Values are
+        never clamped (ADR 0029 decision 7, amended: a track shows what was recorded);
+        unknown names and limits that bound nothing (``lower >= upper``: a continuous
+        joint's default ``<limit>`` is 0, 0) count nothing."""
+        counts: dict[str, int] = {}
         for name, (lower, upper) in limits.items():
             column = self._columns.get(name)
-            if column is not None:
-                values = column[1]
-                total += int(np.count_nonzero((values < lower) | (values > upper)))
-        return total
+            if column is None or not _bounds(lower, upper):
+                continue
+            values = column[1]
+            n = int(np.count_nonzero((values < lower) | (values > upper)))
+            if n:
+                counts[name] = n
+        return counts
 
     def unmatched(self, joint_names: list[str] | set[str]) -> list[str]:
         """The track's joint names that are not in ``joint_names`` (the URDF's): a health
@@ -368,6 +375,7 @@ __all__ = [
     "JointTrack",
     "JointTrackDecoder",
     "JointTrackLocator",
+    "Pose",
     "PoseSource",
     "joint_track_problem",
     "resolve_pose",
@@ -378,19 +386,68 @@ __all__ = [
 PoseSource = Literal["track", "params", "zero"]
 
 
+@dataclass(frozen=True)
+class Pose:
+    """What :func:`resolve_pose` gives: ``joints`` (every actuated joint's value),
+    ``sources`` (where each came from) and :attr:`source`, the pose's own."""
+
+    joints: dict[str, float]
+    sources: dict[str, PoseSource]
+
+    @property
+    def source(self) -> PoseSource:
+        """``track`` when the track sets any joint (the sliders lock and follow it), else
+        ``params`` when ``params.joints`` does, else ``zero``."""
+        found = set(self.sources.values())
+        return "track" if "track" in found else "params" if "params" in found else "zero"
+
+
+def _bounds(lower: float, upper: float) -> bool:
+    """Whether ``(lower, upper)`` bounds anything: a degenerate pair (a continuous
+    joint's default ``<limit>``, 0 and 0) does not."""
+    return math.isfinite(lower) and math.isfinite(upper) and lower < upper
+
+
+def _number(value: object) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    v = float(value)
+    return v if math.isfinite(v) else None
+
+
 def resolve_pose(
     actuated: Iterable[str],
     track_sample: Mapping[str, float] | None,
-    params_joints: Mapping[str, float] | None,
-) -> tuple[dict[str, float], PoseSource]:
-    """The pose the urdf view shows (design section 6): per actuated joint, the track's
-    sample at ``t`` first, then ``params.joints``, then zero. ``source`` is the first of
-    those that sets any of this robot's joints: ``track`` (the sliders lock and follow
-    it), else ``params``, else ``zero``. Names the robot does not have are ignored here
-    (the health note counts a track's, :meth:`JointTrack.unmatched`)."""
+    params_joints: object,
+    limits: Mapping[str, tuple[float, float]] | None = None,
+) -> Pose:
+    """The pose the urdf view shows (ADR 0029 decision 7): per actuated joint, the track's
+    sample at ``t`` first, then ``params.joints``, then zero, each joint's source kept in
+    :attr:`Pose.sources`. A track's value shows as recorded, never clamped (a ``NaN``
+    sample falls through to params); ``params.joints`` counts only as a mapping, and only
+    its finite numbers (anything else falls to zero), clamped like the zero pose into
+    ``limits`` (``(lower, upper)`` per joint; those that bound nothing are skipped). Names
+    the robot does not have are ignored here (the health note counts a track's,
+    :meth:`JointTrack.unmatched`)."""
     names = list(actuated)
-    track = {n: float(v) for n, v in (track_sample or {}).items() if n in names}
-    params = {n: float(v) for n, v in (params_joints or {}).items() if n in names}
-    joints = {n: track.get(n, params.get(n, 0.0)) for n in names}
-    source: PoseSource = "track" if track else "params" if params else "zero"
-    return joints, source
+    bounds = limits or {}
+    given = params_joints if isinstance(params_joints, Mapping) else {}
+
+    def clamp(name: str, v: float) -> float:
+        lo_hi = bounds.get(name)
+        if lo_hi is None or not _bounds(*lo_hi):
+            return v
+        return min(max(v, float(lo_hi[0])), float(lo_hi[1]))
+
+    joints: dict[str, float] = {}
+    sources: dict[str, PoseSource] = {}
+    for n in names:
+        recorded = _number((track_sample or {}).get(n))
+        param = _number(given.get(n))
+        if recorded is not None:
+            joints[n], sources[n] = recorded, "track"
+        elif param is not None:
+            joints[n], sources[n] = clamp(n, param), "params"
+        else:
+            joints[n], sources[n] = clamp(n, 0.0), "zero"
+    return Pose(joints, sources)

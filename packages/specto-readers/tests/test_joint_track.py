@@ -314,27 +314,59 @@ def test_the_pose_is_the_track_at_t_then_params_then_zero():
 
     actuated = ["shoulder", "elbow", "wrist"]
     # a track drives: its joints, params fill what it does not carry, then zero
-    joints, source = resolve_pose(
+    pose = resolve_pose(
         actuated, {"shoulder": 0.5, "other_robot": 9.0}, {"elbow": 1.0, "shoulder": -1.0}
     )
-    assert source == "track"
-    assert joints == {"shoulder": 0.5, "elbow": 1.0, "wrist": 0.0}
+    assert pose.source == "track"
+    assert pose.joints == {"shoulder": 0.5, "elbow": 1.0, "wrist": 0.0}
+    assert pose.sources == {"shoulder": "track", "elbow": "params", "wrist": "zero"}
     # no track (or no sample on this timeline): params, then zero
-    assert resolve_pose(actuated, None, {"elbow": 1.0}) == (
-        {"shoulder": 0.0, "elbow": 1.0, "wrist": 0.0},
-        "params",
-    )
-    assert resolve_pose(actuated, None, None) == ({j: 0.0 for j in actuated}, "zero")
+    pose = resolve_pose(actuated, None, {"elbow": 1.0})
+    assert (pose.joints, pose.source) == ({"shoulder": 0.0, "elbow": 1.0, "wrist": 0.0}, "params")
+    pose = resolve_pose(actuated, None, None)
+    assert (pose.joints, pose.source) == ({j: 0.0 for j in actuated}, "zero")
+    assert set(pose.sources.values()) == {"zero"}
     # a track that names none of this robot's joints does not drive it
-    assert resolve_pose(actuated, {"arm/shoulder": 1.0}, {})[1] == "zero"
-    assert resolve_pose(actuated, {}, {"bogus": 1.0})[1] == "zero"
+    assert resolve_pose(actuated, {"arm/shoulder": 1.0}, {}).source == "zero"
+    assert resolve_pose(actuated, {}, {"bogus": 1.0}).source == "zero"
 
 
-def test_samples_outside_the_joint_limits_are_counted_not_clamped(tmp_path: Path):
-    p = _csv(tmp_path, "time,elbow,wrist,spin\n0,0.5,3.0,9\n1,2.5,,9\n2,-2.0,0.1,9\n")
+def test_params_joints_are_checked_and_clamped_a_track_never_is():
+    from specto_readers.joint_track import resolve_pose
+
+    actuated = ["shoulder", "elbow", "wrist", "spin"]
+    limits = {"shoulder": (-1.0, 1.0), "elbow": (0.2, 2.0), "wrist": (-0.5, 0.5), "spin": (0, 0)}
+    # params.joints that is not a mapping is ignored
+    for bad in ([1, 2], "shoulder", 3.0):
+        assert resolve_pose(actuated, None, bad, limits).source == "zero"  # type: ignore[arg-type]
+    # values that are not finite numbers are skipped: the joint falls to zero
+    given = {"shoulder": None, "elbow": "x", "wrist": float("nan"), "spin": float("inf")}
+    pose = resolve_pose(actuated, None, given, limits)
+    assert pose.source == "zero" and set(pose.sources.values()) == {"zero"}
+    assert pose.joints == {"shoulder": 0.0, "elbow": 0.2, "wrist": 0.0, "spin": 0.0}
+    assert resolve_pose(["shoulder"], None, {"shoulder": True}).source == "zero"
+    # params and the zero pose are clamped into the limits; a degenerate (lower == upper,
+    # a continuous joint's default <limit>) pair is no limit
+    pose = resolve_pose(actuated, None, {"shoulder": 3.0, "wrist": -0.9, "spin": 7.0}, limits)
+    assert pose.joints == {"shoulder": 1.0, "elbow": 0.2, "wrist": -0.5, "spin": 7.0}
+    # a track's values show as recorded (ADR 0029 decision 7, amended)
+    pose = resolve_pose(actuated, {"shoulder": 3.0, "wrist": float("nan")}, {"wrist": 0.1}, limits)
+    assert pose.joints["shoulder"] == 3.0 and pose.sources["shoulder"] == "track"
+    assert pose.joints["wrist"] == 0.1 and pose.sources["wrist"] == "params"
+
+
+def test_samples_outside_the_joint_limits_are_counted_per_joint_not_clamped(tmp_path: Path):
+    p = _csv(tmp_path, "time,elbow,wrist,spin,hold\n0,0.5,3.0,9,0\n1,2.5,,9,0\n2,-2.0,0.1,9,0\n")
     track = _decode(p)
-    limits = {"elbow": (-1.5, 1.5), "wrist": (-0.2, 0.2), "unknown": (0.0, 0.0)}
-    # elbow 2.5 and -2.0, wrist 3.0: three samples; spin has no limits (continuous)
-    assert track.outside(limits) == 3
-    # the values show as recorded (design amendment 17)
+    limits = {
+        "elbow": (-1.5, 1.5),
+        "wrist": (-0.2, 0.2),
+        "hold": (0.0, 0.0),  # degenerate: a continuous joint's default <limit>
+        "unknown": (-1.0, 1.0),
+    }
+    # elbow 2.5 and -2.0, wrist 3.0; spin has no limits (continuous)
+    assert track.outside(limits) == {"elbow": 2, "wrist": 1}
+    assert sum(track.outside(limits).values()) == 3
+    assert track.outside({"spin": (0.0, 0.0)}) == {}  # 9 rad on a continuous joint
+    # the values show as recorded (ADR 0029 decision 7, amended)
     assert track.sample(TimeValue(t=1.0))["elbow"] == 2.5
