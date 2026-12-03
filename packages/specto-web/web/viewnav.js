@@ -42,7 +42,9 @@
  *   const nav = SpectoViewNav.attach(canvas, {
  *     camera() -> {position, target}, setCamera(position, target), reach() -> number,
  *     speed() -> number, setSpeed(v, keep), pivot(x, y) -> [x,y,z] | null,
- *     frame(), click(x, y), changed() });
+ *     frame(), click(x, y), changed(), hold?(x, y) -> bool });
+ *   hold (optional): true when a press at (x, y) is the view's own (the 3d view's gizmo
+ *   handles): that press, its drag and its release neither move the camera nor click
  *   nav.tick(dt)   // each frame: flies while RMB is held; true when the camera moved
  *   nav.state()    // {mode, flying, keys} for the view's report */
 (function () {
@@ -186,8 +188,10 @@
       const buttons = ev.buttons || ({ 0: LEFT, 1: MIDDLE, 2: RIGHT }[ev.button] || 0);
       if (drag) { drag.buttons = buttons; drag.chord = true; return; }
       if (el.focus) el.focus();
-      if (el.setPointerCapture && ev.pointerId !== undefined) el.setPointerCapture(ev.pointerId);
       const p = pos(ev);
+      // the press belongs to the view (a gizmo handle under it): no move, no click
+      if (o.hold && o.hold(p[0], p[1])) return;
+      if (el.setPointerCapture && ev.pointerId !== undefined) el.setPointerCapture(ev.pointerId);
       drag = {
         buttons: buttons, first: buttons, alt: !!ev.altKey, x: ev.clientX, y: ev.clientY,
         sx: ev.clientX, sy: ev.clientY, chord: false, armed: false, pivot: null, speedChanged: false,

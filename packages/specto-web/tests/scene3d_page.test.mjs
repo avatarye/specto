@@ -768,7 +768,7 @@ test("the agent's environment params: intensity, rotation, background; the skybo
   assert.ok(first(sub(sky), sub(body)) < 0 && first(sub(body), sub(sky)) > 0, "the sky draws first");
   assert.equal(first(sub(body), sub(body)), 0, "the rest keeps its order");
   page.frames(1);
-  assert.ok(sky.scaling.x > 0, "sized to the far plane");
+  assert.ok(sky.scaling.x >= 100, "sized to the far plane");
   assert.equal(lastReport(page).environment.background, true);
   assert.deepEqual(page.params, [], "the agent's params are not written back");
 
@@ -913,6 +913,9 @@ test("a gizmo drag keeps the item's placement once, when it is let go", async ()
   gm.gizmos.rotationGizmo.onDragEndObservable.fire();
   assert.deepEqual(lastPlacements(page), { y: { rotation: [0, 45, 0] } });
   assert.equal(page.params.length, writes + 1, "one submit per drag");
+  // a press on a handle that does not move it still ends a drag in Babylon: nothing kept
+  gm.gizmos.rotationGizmo.onDragEndObservable.fire();
+  assert.equal(page.params.length, writes + 1, "an unmoved gizmo writes nothing");
   // Shift snaps turns to 15 degrees while held
   page.document.body.dispatchEvent({ type: "keydown", key: "Shift" });
   assert.ok(Math.abs(gm.gizmos.rotationGizmo.snapDistance - Math.PI / 12) < 1e-12);
@@ -922,4 +925,102 @@ test("a gizmo drag keeps the item's placement once, when it is let go", async ()
   page.notify("picked", null);
   await settle();
   assert.equal(gm.attached, null);
+});
+
+test("the placement math agrees with the table the host checks too (fixtures/placements.json)", () => {
+  const P = P3();
+  const table = JSON.parse(readFileSync(path.join(HERE, "fixtures", "placements.json"), "utf-8"));
+  assert.deepEqual(Object.keys(P.UP_TURNS).sort(), Object.keys(table.up_turns).sort());
+  for (const [preset, deg] of Object.entries(table.up_turns)) {
+    assert.ok(near3(P.UP_TURNS[preset], deg.map((d) => d * Math.PI / 180), 1e-12), preset);
+  }
+  for (const c of table.cases) {
+    const got = P.toScene(c.params, c.entry, c.point);
+    assert.ok(near3(got, c.scene, 1e-9), c.name + ": " + JSON.stringify(got));
+  }
+});
+
+test("a press on a gizmo handle is the gizmo's: the camera stays and the release does not pick", async () => {
+  const page = bootPage();
+  await loaded(page, [points("x"), glb("y")]);
+  await pick(page, "y");
+  $$(page, "#placement .place-mode").find((b) => b.dataset.mode === "move").click();
+  const gm = page.babylon.gizmoManagers[0];
+  gm.under = (x, y) => x >= 40 && x <= 60 && y >= 30 && y <= 50;   // a handle drawn there
+  const canvas = $(page, "#c");
+  page.handlers.render[0]({ running: true });
+  const before = lastReport(page).camera.position;
+  const sent = page.sent.length;
+  // a long drag from the handle (Babylon's gizmo drags meanwhile), then a short one
+  press(canvas, "pointerdown", { x: 50, y: 40, buttons: 1 });
+  gm.isDragging = true;
+  press(canvas, "pointermove", { x: 150, y: 10, buttons: 1 });
+  press(canvas, "pointerup", { x: 150, y: 10, buttons: 0 });
+  gm.isDragging = false;
+  press(canvas, "pointerdown", { x: 50, y: 40, buttons: 1 });
+  press(canvas, "pointermove", { x: 52, y: 40, buttons: 1 });
+  press(canvas, "pointerup", { x: 52, y: 40, buttons: 0 });
+  page.handlers.render[0]({ running: true });
+  assert.deepEqual(lastReport(page).camera.position, before, "the camera did not move with the item");
+  assert.equal(page.sent.length, sent, "a release on the gizmo does not pick");
+  assert.equal(gm.attached, placeOf(page, "y"), "the gizmo stays on its item");
+  // while a gizmo drags, a press anywhere is still the gizmo's
+  gm.isDragging = true;
+  press(canvas, "pointerdown", { x: 300, y: 300, buttons: 1 });
+  press(canvas, "pointerup", { x: 300, y: 300, buttons: 0 });
+  gm.isDragging = false;
+  assert.equal(page.sent.length, sent);
+  // off the handle the canvas picks and walks as before
+  press(canvas, "pointerdown", { x: 200, y: 200, buttons: 1 });
+  press(canvas, "pointerup", { x: 200, y: 200, buttons: 0 });
+  assert.deepEqual(page.sent.slice(sent).map((m) => m[0]), ["pick"]);
+});
+
+test("a gizmo drag draws as it moves: the page draws on request", async () => {
+  const page = bootPage();
+  await loaded(page, [points("x"), glb("y")]);
+  await pick(page, "y");
+  $$(page, "#placement .place-mode").find((b) => b.dataset.mode === "turn").click();
+  const gm = page.babylon.gizmoManagers[0];
+  page.frames(40);
+  const idle = page.scene.renders;
+  page.frames(3);
+  assert.equal(page.scene.renders, idle, "nothing to draw");
+  for (const obs of ["onDragStartObservable", "onDragObservable", "onDragEndObservable"]) {
+    const n = page.scene.renders;
+    gm.gizmos.rotationGizmo[obs].fire();
+    page.frames(1);
+    assert.equal(page.scene.renders, n + 1, obs);
+    page.frames(40);
+  }
+});
+
+test("the picked point and its marker move with their item's placement", async () => {
+  const page = bootPage();
+  await loaded(page, [points("x"), glb("y")]);
+  const canvas = $(page, "#c");
+  const marker = () => page.scene.meshes.find((m) => m.name === "pick").position.asArray();
+  const reported = () => { page.handlers.render[0]({ running: true }); return lastReport(page); };
+  // a mesh the page picked at (1, 0, 0): the item turns a quarter about Z and moves up 5
+  page.notify("picked", { item: "y", index: null, position: [1, 0, 0] });
+  await settle();
+  page.notify("params", { placements: { y: { rotation: [0, 0, 90], position: [0, 0, 5] } } });
+  await settle();
+  assert.ok(near3(marker(), [0, 1, 5]), JSON.stringify(marker()));
+  assert.ok(near3(reported().picked.position, [0, 1, 5]));
+  // a point of the cloud (its file's origin): the marker, the report and F follow it
+  page.notify("picked", { item: "x", index: 1, position: [0, 0, 0] });
+  await settle();
+  page.notify("params", { placements: { x: { position: [1, 2, 3] } } });
+  await settle();
+  assert.ok(near3(marker(), [1, 2, 3]), JSON.stringify(marker()));
+  assert.ok(near3(reported().picked.position, [1, 2, 3]));
+  key(canvas, "keydown", "f");
+  assert.ok(near3(reported().camera.target, [1, 2, 3]), "F frames the point where it is now");
+  // a gizmo drag carries it along while it moves
+  $$(page, "#placement .place-mode").find((b) => b.dataset.mode === "move").click();
+  const gm = page.babylon.gizmoManagers[0];
+  placeOf(page, "x").position = new page.babylon.Vector3(4, 4, 4);
+  gm.gizmos.positionGizmo.onDragObservable.fire();
+  assert.ok(near3(marker(), [4, 4, 4]), JSON.stringify(marker()));
 });

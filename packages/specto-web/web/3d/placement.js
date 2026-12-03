@@ -109,6 +109,17 @@
     return [p[0], p[1], p[2]];
   }
 
+  /** Item `entry`'s point [x, y, z] (its own coordinates, after its unit) where its
+   * place and up nodes draw it in the scene: the up turn, scale, rotation, position.
+   * The host's `item_matrix` must agree (tests/fixtures/placements.json). */
+  function toScene(params, entry, point) {
+    const r = resolve(params, entry);
+    const u = UP_TURNS[r.up];
+    const v = turn(eulerToQuat([u[0] / D, u[1] / D, u[2] / D]), point);
+    const t = turn(eulerToQuat(r.rotation), [v[0] * r.scale[0], v[1] * r.scale[1], v[2] * r.scale[2]]);
+    return [t[0] + r.position[0], t[1] + r.position[1], t[2] + r.position[2]];
+  }
+
   /** A placement as it is kept: only the fields that differ from the defaults, rounded;
    * null when nothing is left (the key is then dropped from `placements`). */
   function compact(p) {
@@ -124,7 +135,7 @@
     return Object.keys(out).length ? out : null;
   }
 
-  const api = { PRESETS: PRESETS, UP_TURNS: UP_TURNS, of: of, effectiveUp: effectiveUp, resolve: resolve, eulerToQuat: eulerToQuat, quatToEuler: quatToEuler, turn: turn, compact: compact };
+  const api = { PRESETS: PRESETS, UP_TURNS: UP_TURNS, of: of, effectiveUp: effectiveUp, resolve: resolve, eulerToQuat: eulerToQuat, quatToEuler: quatToEuler, turn: turn, toScene: toScene, compact: compact };
   if (typeof window !== "undefined") window.SpectoPlacement = api;
   if (typeof globalThis !== "undefined") globalThis.SpectoPlacement = api;
 })();

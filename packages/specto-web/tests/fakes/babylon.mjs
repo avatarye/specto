@@ -20,6 +20,60 @@ export class Vector3 {
   length() { return Math.hypot(this.x, this.y, this.z); }
   normalize() { const l = this.length() || 1; this.x /= l; this.y /= l; this.z /= l; return this; }
   setAll(v) { this.x = this.y = this.z = v; return this; }
+  // a point through a fake Matrix (column vectors)
+  static TransformCoordinates(v, m) {
+    const r = m.m, p = [v.x, v.y, v.z, 1];
+    const o = r.map((row) => row[0] * p[0] + row[1] * p[1] + row[2] * p[2] + row[3] * p[3]);
+    return new Vector3(o[0] / o[3], o[1] / o[3], o[2] / o[3]);
+  }
+}
+
+// 4x4 matrices, rows of four acting on column vectors: just enough for a node's world
+// matrix (computeWorldMatrix), its inverse and a point through it
+export class Matrix {
+  constructor(m) { this.m = m || [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]; }
+  static Identity() { return new Matrix(); }
+  multiply(b) {
+    return new Matrix(this.m.map((row) => [0, 1, 2, 3].map((j) => row.reduce((s, v, k) => s + v * b.m[k][j], 0))));
+  }
+  static Invert(a) {
+    const m = a.m.map((row, i) => row.concat([0, 1, 2, 3].map((j) => (i === j ? 1 : 0))));
+    for (let c = 0; c < 4; c++) {
+      let p = c;
+      for (let r = c + 1; r < 4; r++) if (Math.abs(m[r][c]) > Math.abs(m[p][c])) p = r;
+      [m[c], m[p]] = [m[p], m[c]];
+      const d = m[c][c];
+      m[c] = m[c].map((v) => v / d);
+      for (let r = 0; r < 4; r++) if (r !== c) { const f = m[r][c]; m[r] = m[r].map((v, j) => v - f * m[c][j]); }
+    }
+    return new Matrix(m.map((row) => row.slice(4)));
+  }
+}
+function axisTurn(i, a) {
+  const c = Math.cos(a), s = Math.sin(a);
+  if (i === 0) return new Matrix([[1, 0, 0, 0], [0, c, -s, 0], [0, s, c, 0], [0, 0, 0, 1]]);
+  if (i === 1) return new Matrix([[c, 0, s, 0], [0, 1, 0, 0], [-s, 0, c, 0], [0, 0, 0, 1]]);
+  return new Matrix([[c, -s, 0, 0], [s, c, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]);
+}
+/** A node's own matrix as Babylon composes it: translate * rotate * scale, the rotation a
+ * quaternion when set, else the Euler `rotation` (Z, then X, then Y, Babylon's order). */
+function localMatrix(n) {
+  const t = new Matrix([[1, 0, 0, n.position.x], [0, 1, 0, n.position.y], [0, 0, 1, n.position.z], [0, 0, 0, 1]]);
+  let r;
+  const q = n.rotationQuaternion;
+  if (q) {
+    const { x, y, z, w } = q;
+    r = new Matrix([
+      [1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y), 0],
+      [2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x), 0],
+      [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y), 0],
+      [0, 0, 0, 1],
+    ]);
+  } else {
+    r = axisTurn(1, n.rotation.y).multiply(axisTurn(0, n.rotation.x)).multiply(axisTurn(2, n.rotation.z));
+  }
+  const s = new Matrix([[n.scaling.x, 0, 0, 0], [0, n.scaling.y, 0, 0], [0, 0, n.scaling.z, 0], [0, 0, 0, 1]]);
+  return t.multiply(r).multiply(s);
 }
 
 export class Color3 {
@@ -73,10 +127,15 @@ export function makeBabylon() {
       this.enabled = true;
       this.rotation = Vector3.Zero();
       this.position = Vector3.Zero();
-      this.scaling = Vector3.Zero();
+      this.scaling = new Vector3(1, 1, 1);   // Babylon's default
+      this.rotationQuaternion = null;
       this.children = [];
       created.push(this);
       scene.meshes.push(this);
+    }
+    computeWorldMatrix() {
+      const own = localMatrix(this);
+      return this._parent ? this._parent.computeWorldMatrix().multiply(own) : own;
     }
     // as in Babylon, parenting is what dispose() recurses over
     get parent() { return this._parent; }
@@ -195,16 +254,31 @@ export function makeBabylon() {
   // the render loop the page handed to engine.runRenderLoop: the test ticks it
   const loop = { fn: null, resizes: 0 };   // resizes: engine.resize() calls
   // Babylon's GizmoManager as far as the page uses it (ADR 0034): what is attached, which
-  // gizmos are on, and each gizmo's drag-end observable the test fires
+  // gizmos are on, each gizmo's drag observables the test fires, and its utility layer,
+  // whose pick finds a gizmo handle where the test's `under(x, y)` says one is
   const gizmoManagers = [];
   class GizmoManager {
     constructor() {
       this.attached = null;
       this.positionGizmoEnabled = this.rotationGizmoEnabled = this.scaleGizmoEnabled = false;
-      const g = () => ({ onDragEndObservable: firing(), snapDistance: 0, updateGizmoRotationToMatchAttachedMesh: false });
+      this.isHovered = false;
+      this.isDragging = false;
+      this.under = () => false;
+      const g = () => ({
+        onDragStartObservable: firing(), onDragObservable: firing(), onDragEndObservable: firing(),
+        snapDistance: 0, updateGizmoRotationToMatchAttachedMesh: false,
+      });
       this.gizmos = { positionGizmo: g(), rotationGizmo: g(), scaleGizmo: g() };
+      const self = this;
+      this.utilityLayer = {
+        utilityLayerScene: {
+          onPointerObservable: firing(),
+          pick(x, y) { return { hit: !!self.under(x, y) }; },
+        },
+      };
       gizmoManagers.push(this);
     }
+    get attachedNode() { return this.attached; }
     attachToNode(node) { this.attached = node; }
   }
   class Quaternion { constructor(x, y, z, w) { this.x = x; this.y = y; this.z = z; this.w = w; } }
@@ -213,7 +287,7 @@ export function makeBabylon() {
     Vector3, Color3, Color4, TransformNode, Mesh, GaussianSplattingMesh, VertexBuffer, StandardMaterial, PBRMaterial,
     ArcRotateCamera, HemisphericLight: Light, DirectionalLight: Light, CubeTexture, HDRCubeTexture,
     Axis: { X: new Vector3(1, 0, 0), Y: new Vector3(0, 1, 0), Z: new Vector3(0, 0, 1) },
-    Matrix: { Identity() { return {}; } },
+    Matrix,
     BoundingInfo: class { constructor(min, max) { this.min = min; this.max = max; } },
     BoundingBox: class { constructor(min, max) { this.min = min; this.max = max; } },
     PointerEventTypes: { POINTERDOWN: 1, POINTERUP: 2, POINTERDOUBLETAP: 3 },

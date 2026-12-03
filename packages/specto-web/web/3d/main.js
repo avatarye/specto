@@ -7,10 +7,12 @@
  * loaders (`ext` names the plugin; the SPLAT loader is told where fflate and the SPZ
  * WASM decoder are, nothing goes to a CDN). STL and OBJ go to Babylon's own loaders (an
  * OBJ's url ends in its file name, so its MTL and textures load next to it; an STL keeps
- * the file's coordinates); a mesh with no material of its own draws in a plain grey. The
- * view param `up` turns the scene's root for z-up data; an entry with its own `up` (a glTF,
- * Y up by its spec, SPEC-50; a DAE resolve converted to a Y-up GLB, SPEC-42; the list is
- * specto_readers/scene3d.py's docstring) hangs under a root that param leaves alone.
+ * the file's coordinates); a mesh with no material of its own draws in a plain grey. Every
+ * item hangs on its own `place:<id>` node (its placement, ADR 0034: the view param
+ * `placements` by item key, placement.js) with an `up:<id>` node under it that stands the
+ * item on its up: the placement's `up`, else the up its entry declares (a glTF, Y up by
+ * its spec, SPEC-50; a DAE resolve converted to a Y-up GLB, SPEC-42; the list is
+ * specto_readers/scene3d.py's docstring), else the view param `up` (z-up data turned).
  * The view param `mesh_unit` (m, cm, mm, in) scales the STL and OBJ items, whose files
  * carry no unit: the host sends the factor (`mesh_scale` in the scene payload, and the
  * `mesh_scale {scale}` notification when the param changes).
@@ -18,7 +20,8 @@
  * the shared web module viewnav.js (its header has the table): drag turns and walks,
  * right-drag looks with W A S D Q E flying and the wheel setting the speed, middle-drag
  * or both buttons pan, the wheel dollies, Alt+drag orbits the selection (else the point
- * under the cursor), F frames the selection or everything. A left click picks.
+ * under the cursor), F frames the selection or everything. A left click picks. A press on
+ * the selected item's gizmo (ADR 0034) is the gizmo's: it neither moves the camera nor picks.
  *
  * Ports: the camera goes out with `Specto.emit("camera", value)` (throttled); a click on
  * a point cloud sends `pick {origin, direction, tolerance, t_max}` (`Specto.send`) and
@@ -82,6 +85,7 @@
   let dirty = true, idle = IDLE_FRAMES;
   let cameraTimer = 0, cameraDirty = false, applyingCamera = false;
   let marker = null, picked = null, selectedKeys = [];
+  let pickedAt = null;         // the marked point in its item's own coordinates: {id, local}
   let current = null;          // the selection F frames and Alt+drag orbits: {keys, position}
   let nav = null;              // the viewport controls (viewnav.js)
   let lastFrame = 0;
@@ -178,6 +182,7 @@
       pivot: pivotAt,
       frame: frameSelection,
       click: pick,
+      hold: gizmoHeld,
       changed: requestRender,
     });
     window.addEventListener("blur", function () { nav.release(); });
@@ -446,8 +451,10 @@
     if (picked && picked.position) {
       marker.position = BABYLON.Vector3.FromArray(picked.position);
       marker.setEnabled(true);
+      pickedAt = localOf(picked);
     } else {
       marker.setEnabled(false);
+      pickedAt = null;
     }
     attachGizmos();
     updatePlacementPanel();
@@ -482,11 +489,10 @@
       const n = nodes[pt[0]], i = parseInt(pt[1], 10) * 3;
       if (i + 2 < n.positions.length) {
         // the point where it is drawn: through its item's placement (ADR 0034)
-        const local = new BABYLON.Vector3(n.positions[i], n.positions[i + 1], n.positions[i + 2]);
-        marker.position = n.mesh && n.mesh.computeWorldMatrix && BABYLON.Vector3.TransformCoordinates
-          ? BABYLON.Vector3.TransformCoordinates(local, n.mesh.computeWorldMatrix(true))
-          : local;
-        marker.setEnabled(true);
+        pickedAt = { id: pt[0], local: [n.positions[i], n.positions[i + 1], n.positions[i + 2]] };
+        const at = drawnAt(pickedAt);
+        if (at) marker.position = at;
+        marker.setEnabled(!!at);
       }
     }
     attachGizmos();
@@ -696,7 +702,60 @@
     node.place.scaling = new BABYLON.Vector3(r.scale[0], r.scale[1], r.scale[2]);
     const turn = P.UP_TURNS[r.up];
     node.up.rotation = new BABYLON.Vector3(turn[0], turn[1], turn[2]);
+    if (pickedAt && pickedAt.id === node.entry.id) followPicked();
     requestRender();
+  }
+
+  /** An item's world matrix now, its place and up nodes recomputed first (a node reads
+   * its parent's last matrix). */
+  function worldOf(n) {
+    if (!n || !n.mesh || !n.mesh.computeWorldMatrix) return null;
+    [root, n.place, n.up].forEach(function (t) { if (t && t.computeWorldMatrix) t.computeWorldMatrix(true); });
+    return n.mesh.computeWorldMatrix(true);
+  }
+
+  /** A pick's point in its item's own coordinates: a cloud's point as loaded, else the
+   * scene position taken back through the item's world matrix; null when it has none. */
+  function localOf(res) {
+    const n = nodes[res.item];
+    if (!n) return null;
+    const i = res.index !== null && res.index !== undefined ? parseInt(res.index, 10) * 3 : -1;
+    if (i >= 0 && n.positions && i + 2 < n.positions.length) {
+      return { id: res.item, local: [n.positions[i], n.positions[i + 1], n.positions[i + 2]] };
+    }
+    const w = worldOf(n);
+    if (!w || !BABYLON.Matrix.Invert) return null;
+    const l = BABYLON.Vector3.TransformCoordinates(BABYLON.Vector3.FromArray(res.position), BABYLON.Matrix.Invert(w));
+    return [l.x, l.y, l.z].every(isFinite) ? { id: res.item, local: [l.x, l.y, l.z] } : null;
+  }
+
+  /** Where a point kept by `localOf` is drawn now, or null. */
+  function drawnAt(at) {
+    const w = at && worldOf(nodes[at.id]);
+    return w ? BABYLON.Vector3.TransformCoordinates(BABYLON.Vector3.FromArray(at.local), w) : null;
+  }
+
+  /** The marker, the pick and the point F frames and Alt orbits follow their item when
+   * its placement changes (a param, a gizmo drag). */
+  function followPicked() {
+    const at = drawnAt(pickedAt);
+    if (!at) return;
+    marker.position = at;
+    const p = at.asArray();
+    if (current && current.position) current = Object.assign({}, current, { position: p });
+    if (picked && picked.position) picked = Object.assign({}, picked, { position: p });
+    requestRender();
+  }
+
+  /** viewnav's hold: a press on the shown gizmo's handle, or any press while it drags, is
+   * the gizmo's (Babylon's utility layer drags it), so the camera stays and nothing picks.
+   * The handle is found as the utility layer finds it: its own pick at the pointer. */
+  function gizmoHeld(x, y) {
+    if (!gizmos || !gizmos.attachedNode) return false;
+    if (gizmos.isDragging) return true;
+    const layer = gizmos.utilityLayer && gizmos.utilityLayer.utilityLayerScene;
+    const hit = layer && layer.pick ? layer.pick(x, y, undefined, false, camera) : null;
+    return !!(hit && hit.hit);
   }
 
   /** Keep item `id`'s placement (merged over what it has): one user submit, one undo step. */
@@ -728,9 +787,21 @@
       gizmos.positionGizmoEnabled = gizmos.rotationGizmoEnabled = gizmos.scaleGizmoEnabled = true;
       ["positionGizmo", "rotationGizmo", "scaleGizmo"].forEach(function (k) {
         const g = gizmos.gizmos[k];
-        if (g && g.onDragEndObservable) g.onDragEndObservable.add(commitGizmo);
-        if (g && "updateGizmoRotationToMatchAttachedMesh" in g) g.updateGizmoRotationToMatchAttachedMesh = true;
+        if (!g) return;
+        // the page draws on request: every step of a drag asks for a frame
+        if (g.onDragStartObservable) g.onDragStartObservable.add(requestRender);
+        if (g.onDragObservable) g.onDragObservable.add(function () { followPicked(); requestRender(); });
+        if (g.onDragEndObservable) g.onDragEndObservable.add(function () { commitGizmo(); requestRender(); });
+        if ("updateGizmoRotationToMatchAttachedMesh" in g) g.updateGizmoRotationToMatchAttachedMesh = true;
       });
+      // a handle lighting up under the pointer is a change to draw too, only when it changes
+      const layer = gizmos.utilityLayer && gizmos.utilityLayer.utilityLayerScene;
+      let hovered = false;
+      if (layer && layer.onPointerObservable) {
+        layer.onPointerObservable.add(function () {
+          if (!!gizmos.isHovered !== hovered) { hovered = !hovered; requestRender(); }
+        });
+      }
     }
     if (!gizmos) return;
     gizmos.positionGizmoEnabled = gizmoMode === "move";
@@ -744,11 +815,15 @@
     const id = selectedItem();
     if (!id) return;
     const n = nodes[id].place, q = n.rotationQuaternion;
-    writePlacement(id, {
+    const change = {
       position: [n.position.x, n.position.y, n.position.z],
       rotation: q ? P.quatToEuler([q.x, q.y, q.z, q.w]) : [0, 0, 0],
       scale: [n.scaling.x, n.scaling.y, n.scaling.z],
-    });
+    };
+    // a press on a handle that did not move it ends a drag too: nothing to keep
+    const had = (params.placements || {})[id] || {};
+    if (JSON.stringify(P.compact(Object.assign({}, had, change))) === JSON.stringify(P.compact(had))) return;
+    writePlacement(id, change);
   }
 
   /** The VIEW panel's placement group: the selected item's up, 90-degree turns, the
