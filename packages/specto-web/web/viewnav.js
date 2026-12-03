@@ -59,7 +59,8 @@
  *     frame(), click(x, y), changed(), hold?(x, y) -> bool,
  *     mode?() -> "free" | "orbit", anchor?() -> [x,y,z] | null });
  *   hold (optional): true when a press at (x, y) is the view's own (the 3d view's gizmo
- *   handles): that press, its drag and its release neither move the camera nor click
+ *   handles): that press, its drag and its release neither move the camera nor click;
+ *   the view handles them itself.
  *   nav.tick(dt)   // each frame: flies while RMB is held; true when the camera moved
  *   nav.state()    // {mode, flying, keys, camera_mode (with `mode`)} for the view's report */
 (function () {
