@@ -180,6 +180,7 @@ def test_the_manifest_is_a_viewer_of_urdf_with_the_3d_views_cost(engine: Engine)
         "show_frames",
         "show_joint_axes",
         "show_com",
+        "show_inertia",
         "camera_speed",
         "camera_mode",
         "selected",
@@ -437,6 +438,26 @@ def test_the_page_writes_its_view_params_itself(engine: Engine):
     assert len(engine.live.history) == steps and host.snapshot()["framed"] == "upper"
 
 
+def test_the_inertia_boxes_toggle_is_kept_and_undoes(engine: Engine):
+    """The VIEW panel's Inertia boxes writes params.show_inertia (one user submit), off by
+    default; an undo turns it off again and the page hears it."""
+    submit_robot(engine)
+    _ctx, host, sink = make_host(engine)
+    assert sink.last("params")["show_inertia"] is False
+    steps = len(engine.live.history)
+    reply = json.loads(host.bridge.setParams(json.dumps({"show_inertia": True})))
+    assert reply["ok"] is True, reply
+    assert engine.live.data["views"]["robo"]["params"]["show_inertia"] is True
+    assert len(engine.live.history) == steps + 1
+    assert engine.live.history[-1].origin == "user"
+    host.flush()
+    assert sink.last("params")["show_inertia"] is True
+    engine.live.undo()
+    assert "show_inertia" not in engine.live.data["views"]["robo"]["params"]
+    host.flush()
+    assert sink.last("params")["show_inertia"] is False
+
+
 def test_meshes_the_page_could_not_read_join_the_health_notes(engine: Engine):
     """The host owns the health dot: the page's ``loaded`` failures join the notes."""
     submit_robot(engine, {"package_paths": {"gripper": map_gripper(engine)}})
@@ -536,6 +557,7 @@ def test_the_page_grants_and_the_keys_it_shares_with_the_3d_view(engine: Engine)
         "show_frames",
         "show_joint_axes",
         "show_com",
+        "show_inertia",
         "selected_links",
     ):
         assert f"params:{p}" in caps, p

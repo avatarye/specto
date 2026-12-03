@@ -162,6 +162,7 @@ _TYPE_DEFAULTS: dict[str, tuple[str, ...]] = {
         "params:show_frames",
         "params:show_joint_axes",
         "params:show_com",
+        "params:show_inertia",
         "params:camera_speed",
         "params:camera_mode",
         "params:panels",

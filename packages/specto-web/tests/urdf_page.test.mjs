@@ -1,7 +1,7 @@
 // The URDF view's page (web/urdf/main.js, SPEC-43.2) under node, against the recording
 // Babylon fake (fakes/babylon.mjs) and the page DOM built from urdf/index.html
-// (fakes/page_dom.mjs), fed the hand-written model in fixtures/urdf/arm.json (section 11
-// of backlog/docs/urdf-view-design.md): what the robot's scene graph, geometry, view
+// (fakes/page_dom.mjs), fed the hand-written model in fixtures/urdf/arm.json (the shape
+// of ADR 0029's host and page contract): what the robot's scene graph, geometry, view
 // modes, overlays, panels, sliders, selection and footer do. Run by pytest through
 // packages/specto-app/tests/test_urdf_page.py, or directly:
 //     node --test packages/specto-web/tests/urdf_page.test.mjs
@@ -40,7 +40,7 @@ function bootPage(opts = {}) {
     on(kind, fn) { (handlers[kind] = handlers[kind] || []).push(fn); return () => {}; },
     connect() { return Promise.resolve(); },
     emit(port, value) { emitted.push([port, value]); return Promise.resolve({ ok: true }); },
-    setParams(patch) { params.push(plain(patch)); return Promise.resolve({ ok: true }); },
+    setParams(patch) { params.push(plain(patch)); return Promise.resolve(opts.paramsReply ? opts.paramsReply(patch) : { ok: true }); },
     send(kind, payload) { sent.push([kind, plain(payload)]); },
     log(level, msg) { logged.push([level, msg]); },
     setHealth(status, msg) { health.push([status, msg || ""]); },
@@ -79,7 +79,7 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 async function settle(n = 8) { for (let i = 0; i < n; i++) await tick(); }
 /** Boot, send the arm (a fresh copy) with the given params, and resolve its STL imports. */
 async function armPage(p = {}, opts = {}) {
-  const page = bootPage();
+  const page = bootPage(opts);
   page.notify("config", { params: { show_grid: true, ...p } });
   page.notify("model", { generation: 3, model: JSON.parse(JSON.stringify(ARM)), environments: ENVIRONMENTS });
   if (opts.resolve !== false) {
@@ -540,6 +540,73 @@ test("a new robot takes the place of the old: its nodes gone, unused mesh templa
   assert.equal(template.disposed, true);
   assert.deepEqual(plain(page.last().robot), { name: "bot", root: "a", links: 1, joints: 0 });
   assert.deepEqual(page.last().tree_order, ["link:a"]);
+});
+
+/** A one-link robot whose visual is the mesh file at `url`. */
+function meshBot(name, url) {
+  const geometry = { type: "mesh", url, ext: "stl", scale: [1, 1, 1], uri: "meshes/" + name + ".stl" };
+  const visual = { origin: { xyz: [0, 0, 0], rpy: [0, 0, 0] }, geometry, material: { name: null, color: null, texture_url: null } };
+  return { name, root: "a", links: [{ name: "a", visuals: [visual], collisions: [], inertial: null }], joints: [], missing: [] };
+}
+
+test("stepping on from a robot still loading: the new one's meshes alone say when it has loaded", async () => {
+  const page = bootPage();
+  page.notify("config", { params: {} });
+  page.notify("model", { generation: 1, model: meshBot("slow", "/items/slow/slow.stl"), environments: [] });
+  await settle();
+  page.notify("model", { generation: 2, model: meshBot("quick", "/items/quick/quick.stl"), environments: [] });
+  await settle();
+  page.imports.find((i) => i.url === "/items/quick/quick.stl").resolve();
+  await settle();
+  const loaded = sentOf(page, "loaded");
+  assert.equal(loaded.length, 1, "the quick robot has loaded though the slow one's file is still on its way");
+  assert.equal(loaded[0].meshes, 1);
+  assert.equal(page.last().meshes.loading, 0);
+  assert.notEqual(page.last().bounds, null);
+  // the slow robot's file arriving later says nothing more
+  page.imports.find((i) => i.url === "/items/slow/slow.stl").resolve();
+  await settle();
+  assert.equal(sentOf(page, "loaded").length, 1);
+  assert.equal(page.last().meshes.loading, 0);
+});
+
+test("a mesh file still loading when its robot goes is disposed when it arrives", async () => {
+  const page = await armPage({}, { resolve: false });
+  await settle();
+  page.notify("model", { generation: 4, model: meshBot("bot", "/items/bot/bot.stl"), environments: [] });
+  await settle();
+  const late = page.imports.find((i) => i.url === "/items/arm/meshes/segment.stl").resolve();
+  await settle();
+  assert.ok(late.length && late.every((m) => m.disposed), "the late file's meshes are not kept");
+  const holders = page.created.filter((n) => n.name === "template:/items/arm/meshes/segment.stl");
+  assert.ok(holders.every((n) => n.disposed), "no template is left for a file nobody uses");
+  // a file the new robot uses again is kept for it
+  page.notify("model", { generation: 5, model: meshBot("bot", "/items/bot/bot.stl"), environments: [] });
+  page.imports.find((i) => i.url === "/items/bot/bot.stl").resolve();
+  await settle();
+  assert.equal(page.one("mesh:a:0").cloneOf.disposed, false);
+});
+
+test("a param write the host refuses is said in the log and the page goes back to the document's value", async () => {
+  const refuse = (patch) => ("show_inertia" in patch ? { ok: false, error: { code: "capability", message: "params:show_inertia not granted" } } : { ok: true });
+  const page = await armPage({}, { paramsReply: refuse });
+  const box = page.document.getElementById("showInertia");
+  box.checked = true;
+  box.dispatchEvent({ type: "change" });
+  assert.equal(page.last().overlays.inertia, 4, "shown at once");
+  await settle();
+  const warn = page.logged.find((l) => l[0] === "warn" && /show_inertia/.test(l[1]));
+  assert.ok(warn, JSON.stringify(page.logged));
+  assert.match(warn[1], /not granted/);
+  assert.deepEqual(plain(page.last().refused), { keys: ["show_inertia"], error: "params:show_inertia not granted" });
+  assert.equal(box.checked, false);
+  assert.equal(page.last().overlays.inertia, 0);
+  // a write the host takes is kept as it is
+  const grid = page.document.getElementById("showGrid");
+  grid.checked = false;
+  grid.dispatchEvent({ type: "change" });
+  await settle();
+  assert.equal(page.last().grid, false);
 });
 
 test("inertia boxes: a translucent box of equivalent inertia per link with a mass, toggled in the VIEW panel", async () => {

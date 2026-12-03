@@ -85,6 +85,8 @@ assert_web robo overlays.frames 8
 assert_web robo overlays.com 4
 webclick robo buttons.inertia
 assert_web robo overlays.inertia 4
+assert_meta robo params.show_inertia true
+assert_web robo refused null
 wait 600
 shot 43-07-overlays.png
 # the up axis: Y lays the Z-up arm along the view

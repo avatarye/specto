@@ -402,7 +402,14 @@ def test_a_describe_only_param_leaves_the_card_but_not_describe():
     card = cards_of(ref)["urdf"]
     assert len(json.dumps(card)) < 1000
     assert {"joints", "package_paths", "view_mode", "up", "environment"} <= set(card["params"])
-    for name in ("show_grid", "show_com", "camera_speed", "environment_rotation", "selected"):
+    for name in (
+        "show_grid",
+        "show_com",
+        "show_inertia",
+        "camera_speed",
+        "environment_rotation",
+        "selected",
+    ):
         assert name not in card["params"] and name not in card.get("defaults", {})
     info = engine.call("describe", {"target": "view:urdf"}, PROMPT_BAR)["info"]
     assert "show_grid" in info["state_schema"]["properties"]

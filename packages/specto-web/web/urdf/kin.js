@@ -1,5 +1,5 @@
 /* URDF view: the robot's kinematics and the ROBOT panel's bookkeeping, renderer-free
- * (SPEC-43.2; backlog/docs/urdf-view-design.md section 11 is the model's shape). The page
+ * (SPEC-43.2; the model's shape is ADR 0029's host and page contract). The page
  * (urdf/main.js) turns these numbers into Babylon TransformNodes; the node tests check
  * them directly.
  *

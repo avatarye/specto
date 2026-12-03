@@ -1,5 +1,5 @@
 {
-  "about": "A hand-written urdf view model (backlog/docs/urdf-view-design.md section 11): a small arm with every joint type the page draws a slider for, a mimic finger, primitives, one STL shared by two links, a missing mesh and mesh colliders.",
+  "about": "A hand-written urdf view model (the shape of ADR 0029's host and page contract): a small arm with every joint type the page draws a slider for, a mimic finger, primitives, one STL shared by two links, a missing mesh and mesh colliders.",
   "name": "arm",
   "root": "base_link",
   "links": [

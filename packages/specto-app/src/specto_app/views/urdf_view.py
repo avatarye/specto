@@ -110,6 +110,7 @@ URDF_MANIFEST = ViewManifest(
         "show_frames": False,
         "show_joint_axes": False,
         "show_com": False,
+        "show_inertia": False,
         "camera_speed": 1.0,
         "camera_mode": "free",
     },
@@ -156,6 +157,7 @@ URDF_MANIFEST = ViewManifest(
             "show_frames": {"type": "boolean", "default": False, "x-describe": True},
             "show_joint_axes": {"type": "boolean", "default": False, "x-describe": True},
             "show_com": {"type": "boolean", "default": False, "x-describe": True},
+            "show_inertia": {"type": "boolean", "default": False, "x-describe": True},
             "camera_speed": {
                 "type": "number",
                 "x-describe": True,

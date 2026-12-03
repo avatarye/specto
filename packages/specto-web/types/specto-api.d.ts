@@ -486,6 +486,8 @@ step, nothing journaled). */
     show_joint_axes?: boolean;
     /** default: false */
     show_com?: boolean;
+    /** default: false */
+    show_inertia?: boolean;
     /** default: 1.0 */
     camera_speed?: number;
     /** default: "free" */

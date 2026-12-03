@@ -200,9 +200,9 @@ then the nearest package.xml, then ROS_PACKAGE_PATH and AMENT_PREFIX_PATH; a mes
 draws as a placeholder and turns health warn, and snap lists it with its cause, so set \
 package_paths when snap says a package was not found. Other params: view_mode \
 (lit|unlit|wireframe|collision|visual_collision), up (z by default), environment, show_grid, \
-show_frames, show_joint_axes, show_com, camera_speed, camera_mode. snap reports the robot, \
-its links and joints, the pose and its source, the selected links, the missing meshes and the \
-camera.
+show_frames, show_joint_axes, show_com, show_inertia, camera_speed, camera_mode. snap reports \
+the robot, its links and joints, the pose and its source, the selected links, the missing \
+meshes and the camera.
 
 All files come from the project source: the fixed node "project" at the canvas origin, left of the \
 file tree, with one output, project.all_files. Nobody moves, resizes, deletes or locks it, and \

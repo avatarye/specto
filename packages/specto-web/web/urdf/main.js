@@ -1,8 +1,8 @@
 /* URDF view (SPEC-43.2): one robot in Babylon.js 9.31, beside the 3d view and on its
- * modules (backlog/docs/urdf-view-design.md sections 4, 5, 10 and 11).
+ * modules (ADR 0029; the host and page contract is its section of that name).
  *
- * Python parses the URDF and sends `model {generation, model, environments}` (section 11's
- * shape; environments as the 3d view's); the page builds the robot and does the forward
+ * Python parses the URDF and sends `model {generation, model, environments}` (ADR 0029's
+ * model shape; environments as the 3d view's); the page builds the robot and does the forward
  * kinematics (kin.js): a TransformNode per link, under the joint origin that holds it,
  * the joint's motion on the child link's node. `pose {joints, source, track?}` sets the
  * joint values (mimic joints follow their masters); `params` the view's params;
@@ -36,7 +36,8 @@
  * a slider's release, a typed value or a reset: one user submit), `frame {link}` (a
  * double-click), `loaded {ms, meshes, failed}`; the camera as a port emit (throttled);
  * view params through Specto.setParams (one user submit each), the selected links in
- * `selected_links` among them. The host owns the health dot: the page only says
+ * `selected_links` among them; a write the host refuses is logged and undone on the page.
+ * The host owns the health dot: the page only says
  * "loading" while its meshes load and reports what its loaders could not read in
  * `loaded`, which the host folds into its notes. */
 (function () {
@@ -64,6 +65,8 @@
 
   let engine = null, scene = null, camera = null, world = null, lights = [];
   let params = Object.assign({}, DEFAULTS);
+  let docParams = Object.assign({}, DEFAULTS);   // the params as the document has them
+  let refused = null;                       // the last write the host refused: {keys, error}
   let running = true, dirty = true, idle = IDLE_FRAMES, lastFrame = 0;
   let nav = null;
   let cameraTimer = 0, cameraDirty = false, applyingCamera = false;
@@ -151,7 +154,7 @@
       setSpeed: function (v, keep) {
         params = Object.assign({}, params, { camera_speed: v });
         applySpeed(); report();
-        if (keep) Specto.setParams({ camera_speed: cameraSpeed() });
+        if (keep) keepParams({ camera_speed: cameraSpeed() });
       },
       pivot: pivotAt,
       anchor: function () { const b = selectionBox(); return b ? b.min.add(b.max).scale(0.5).asArray() : null; },
@@ -203,6 +206,7 @@
     model = m || null;
     generation = msg && msg.generation !== undefined ? msg.generation : generation + 1;
     const seq = ++loadSeq;
+    setLoading(-loading);
     tree = model ? K.tree(model) : [];
     if (!model || !scene) {
       if (model) values = Object.assign(K.zeroPose(model), pendingPose ? pendingPose.joints : {});
@@ -396,6 +400,7 @@
       const t = templates[url];
       delete templates[url];
       if (t.holder) t.holder.dispose(false, true);
+      else t.dropped = true;           // still loading: disposed when it arrives
     });
   }
   /** Each mesh file once: a disabled template the parts clone (sharing its geometry). */
@@ -405,12 +410,13 @@
     const options = { rootUrl: url.slice(0, slash + 1) };
     const e = String(ext || "").replace(/^\./, "").toLowerCase();
     if (e) options.pluginExtension = "." + e;
-    const t = templates[url] = { promise: null, holder: null, error: null };
+    const t = templates[url] = { promise: null, holder: null, error: null, dropped: false };
     t.promise = BABYLON.ImportMeshAsync(url.slice(slash + 1), scene, options).then(function (res) {
-      if (e === "stl") res.meshes.forEach(stlNormals);
       const holder = new BABYLON.TransformNode("template:" + url, scene);
       res.meshes.forEach(function (m) { if (!m.parent) m.parent = holder; });
       holder.setEnabled(false);
+      if (t.dropped) { holder.dispose(false, true); return t; }
+      if (e === "stl") res.meshes.forEach(stlNormals);
       t.holder = holder;
       return t;
     }, function (err) { t.error = String(err && err.message || err); throw err; });
@@ -494,13 +500,15 @@
     startLoading(jobs, seq);
   }
 
+  /** Parts in flight for the robot shown: a new robot starts again from none, and an old
+   * robot's parts arriving later count for nothing. */
   function startLoading(jobs, seq) {
     if (!loading) loadStarted = performance.now();
     setLoading(jobs.length);
     if (jobs.length) Specto.setHealth("loading", "loading " + jobs.length + " part" + (jobs.length > 1 ? "s" : ""));
     Promise.allSettled(jobs).then(function () {
-      setLoading(-jobs.length);
       if (seq !== loadSeq) return;
+      setLoading(-jobs.length);
       applyViewMode();
       applySelection();
       if (!loading) {
@@ -592,7 +600,7 @@
     if (mode === viewMode()) return;
     params = Object.assign({}, params, { view_mode: mode });
     applyViewMode(); applySelection(); report();
-    Specto.setParams({ view_mode: mode });
+    keepParams({ view_mode: mode });
   }
 
   /* collision modes: what is under the cursor, "link · shape" */
@@ -861,7 +869,23 @@
     params = Object.assign({}, params, patch);
     applyParams();
     report();
-    if (keep) Specto.setParams(patch);
+    if (keep) keepParams(patch);
+  }
+  /** Writes `patch` to the view's params (one user submit). A write the host refuses is
+   * logged and kept in `refused` for snap, and each of its keys the user has not changed
+   * again since goes back to the document's value. */
+  function keepParams(patch) {
+    Specto.setParams(patch).then(function (r) {
+      if (!r || r.ok !== false) { docParams = Object.assign({}, docParams, patch); return; }
+      const keys = Object.keys(patch);
+      const why = (r.error && r.error.message) || "refused";
+      refused = { keys: keys, error: why };
+      Specto.log("warn", "params " + keys.join(", ") + " not kept: " + why);
+      const back = {};
+      keys.forEach(function (k) { if (JSON.stringify(params[k]) === JSON.stringify(patch[k])) back[k] = docParams[k]; });
+      if (Object.keys(back).length) { params = Object.assign({}, params, back); applyParams(); }
+      report();
+    });
   }
 
   /* ---- camera, framing and picking ------------------------------------------------------------ */
@@ -1046,7 +1070,7 @@
     const kept = selectedLinks();
     if (JSON.stringify(kept) !== JSON.stringify(linksParam())) {
       params = Object.assign({}, params, { selected_links: kept });
-      Specto.setParams({ selected_links: kept });
+      keepParams({ selected_links: kept });
     }
     applySelection(true);
   }
@@ -1173,7 +1197,7 @@
       params = Object.assign({}, params, { camera_speed: Math.pow(2, Number(speedInput.value)) });
       applySpeed(); report();
     });
-    speedInput.addEventListener("change", function () { Specto.setParams({ camera_speed: cameraSpeed() }); });
+    speedInput.addEventListener("change", function () { keepParams({ camera_speed: cameraSpeed() }); });
     row.append(speedInput, speedValue);
     const pills = el("div", "pills");
     originButton = el("button", "pill");
@@ -1700,6 +1724,7 @@
       locked: locked(),
       selection: selection.map(function (s) { return s.kind + ":" + s.name; }),
       selected_links: selectedLinks(),
+      refused: refused,
       view_mode: viewMode(),
       view_modes: VIEW_MODES,
       up: upAxis(),
@@ -1741,6 +1766,7 @@
   /* ---- bridge ----------------------------------------------------------------------------------- */
   Specto.on("config", function (cfg) {
     params = Object.assign({}, params, (cfg && cfg.params) || {});
+    docParams = Object.assign({}, docParams, (cfg && cfg.params) || {});
     applyParams();
     report();
   });
@@ -1749,6 +1775,7 @@
   Specto.on("params", function (p) {
     const had = linksParam();
     params = Object.assign({}, params, p || {});
+    docParams = Object.assign({}, docParams, p || {});
     applyParams();
     if (JSON.stringify(had) !== JSON.stringify(linksParam())) applySelectionParam();
     report();

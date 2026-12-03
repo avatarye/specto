@@ -1,5 +1,5 @@
 /* URDF view (SPEC-43.2): the VIEW panel, the Babylon.js canvas and the ROBOT panel in a
- * row over the footer (urdf-view-design.md section 4); the panels are the side panel
+ * row over the footer (ADR 0029); the panels are the side panel
  * standard (sidepanel.js, style.css), the controls the 3d view's (3d/scene3d.css). */
 .body { flex: 1; min-height: 0; display: flex; position: relative; }
 .stage { flex: 1; min-width: 0; position: relative; display: flex; }

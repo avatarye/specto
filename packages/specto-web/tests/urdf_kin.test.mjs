@@ -1,6 +1,6 @@
 // The URDF view's kinematics and ROBOT-panel bookkeeping (web/urdf/kin.js, SPEC-43.2),
 // renderer-free, against the hand-written model in fixtures/urdf/arm.json (the shape of
-// backlog/docs/urdf-view-design.md section 11). Run by pytest through
+// ADR 0029's host and page contract). Run by pytest through
 // packages/specto-app/tests/test_urdf_page.py, or directly:
 //     node --test packages/specto-web/tests/urdf_kin.test.mjs
 import { test } from "node:test";
