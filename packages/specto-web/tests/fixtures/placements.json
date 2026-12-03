@@ -1,0 +1,36 @@
+{
+  "about": "ADR 0034: one table both placement codes must agree with. The host's specto_app/views/placement.py (test_scene3d_host.py) and the page's web/3d/placement.js (scene3d_page.test.mjs) read it. up_turns: the turn (degrees about X, Y, Z) that stands each up preset's item axis on the scene's +Y. cases: an item's point in its own coordinates, and where the view's params put it in the scene; a malformed field falls back to its default as a whole.",
+  "up_turns": {
+    "+y": [0, 0, 0],
+    "-y": [180, 0, 0],
+    "+z": [-90, 0, 0],
+    "-z": [90, 0, 0],
+    "+x": [0, 0, 90],
+    "-x": [0, 0, -90]
+  },
+  "cases": [
+    {"name": "no placement, the view's default up", "params": {}, "entry": {"id": "a"}, "point": [3, 4, 2.5], "scene": [3, 4, 2.5]},
+    {"name": "the view-wide up z", "params": {"up": "z"}, "entry": {"id": "a"}, "point": [3, 4, 2.5], "scene": [3, 2.5, -4]},
+    {"name": "a file's declared up beats the view's", "params": {"up": "z"}, "entry": {"id": "a", "up": "y"}, "point": [3, 4, 2.5], "scene": [3, 4, 2.5]},
+    {"name": "a placement's up beats a file's declared up", "params": {"placements": {"a": {"up": "+z"}}}, "entry": {"id": "a", "up": "y"}, "point": [3, 4, 2.5], "scene": [3, 2.5, -4]},
+    {"name": "up -y", "params": {"placements": {"a": {"up": "-y"}}}, "entry": {"id": "a"}, "point": [3, 4, 2.5], "scene": [3, -4, -2.5]},
+    {"name": "up +x", "params": {"placements": {"a": {"up": "+x"}}}, "entry": {"id": "a"}, "point": [3, 4, 2.5], "scene": [-4, 3, 2.5]},
+    {"name": "up -x", "params": {"placements": {"a": {"up": "-x"}}}, "entry": {"id": "a"}, "point": [3, 4, 2.5], "scene": [4, -3, 2.5]},
+    {"name": "up -z", "params": {"placements": {"a": {"up": "-z"}}}, "entry": {"id": "a"}, "point": [3, 4, 2.5], "scene": [3, -2.5, 4]},
+    {"name": "scale, then a turn about Y, then position", "params": {"up": "z", "placements": {"a": {"up": "+y", "scale": [2, 2, 2], "rotation": [0, 90, 0], "position": [10, 0, 0]}}}, "entry": {"id": "a"}, "point": [3, 4, 2.5], "scene": [15, 8, -6]},
+    {"name": "rotation: about X first, then Z", "params": {"placements": {"a": {"rotation": [90, 0, 90]}}}, "entry": {"id": "a"}, "point": [0, 1, 0], "scene": [0, 0, 1]},
+    {"name": "a non-uniform scale goes before the rotation", "params": {"placements": {"a": {"scale": [2, 1, 1], "rotation": [0, 0, 90]}}}, "entry": {"id": "a"}, "point": [1, 1, 0], "scene": [-1, 2, 0]},
+    {"name": "the up turn goes before the scale", "params": {"placements": {"a": {"up": "+z", "scale": [1, 2, 1]}}}, "entry": {"id": "a"}, "point": [3, 4, 2.5], "scene": [3, 5, -4]},
+    {"name": "all three turns", "params": {"placements": {"a": {"rotation": [30, 45, 60], "position": [1, 2, 3]}}}, "entry": {"id": "a"}, "point": [1, 2, 3], "scene": [2.4247035404068975, 4.93176053284576, 4.837117307087384]},
+    {"name": "one number is all three", "params": {"placements": {"a": {"scale": 3}}}, "entry": {"id": "a"}, "point": [3, 4, 2.5], "scene": [9, 12, 7.5]},
+    {"name": "a short rotation falls back; the position still applies", "params": {"placements": {"a": {"up": "sideways", "rotation": [1, 2], "position": [0, 0, 5]}}}, "entry": {"id": "a"}, "point": [3, 4, 2.5], "scene": [3, 4, 7.5]},
+    {"name": "a long position falls back", "params": {"placements": {"a": {"position": [1, 2, 3, 4]}}}, "entry": {"id": "a"}, "point": [3, 4, 2.5], "scene": [3, 4, 2.5]},
+    {"name": "a bool in a scale falls back as a whole", "params": {"placements": {"a": {"scale": [true, 2, 2]}}}, "entry": {"id": "a"}, "point": [3, 4, 2.5], "scene": [3, 4, 2.5]},
+    {"name": "a bool scale falls back", "params": {"placements": {"a": {"scale": true}}}, "entry": {"id": "a"}, "point": [3, 4, 2.5], "scene": [3, 4, 2.5]},
+    {"name": "a numeric string falls back", "params": {"placements": {"a": {"position": ["1", 0, 0]}}}, "entry": {"id": "a"}, "point": [3, 4, 2.5], "scene": [3, 4, 2.5]},
+    {"name": "a nested list falls back", "params": {"placements": {"a": {"position": [[1, 2, 3]]}}}, "entry": {"id": "a"}, "point": [3, 4, 2.5], "scene": [3, 4, 2.5]},
+    {"name": "an unknown up falls back to the view's", "params": {"up": "z", "placements": {"a": {"up": "sideways"}}}, "entry": {"id": "a"}, "point": [3, 4, 2.5], "scene": [3, 2.5, -4]},
+    {"name": "a placement that is not an object is none", "params": {"placements": {"a": [1, 2]}}, "entry": {"id": "a"}, "point": [3, 4, 2.5], "scene": [3, 4, 2.5]},
+    {"name": "another item's placement does not apply", "params": {"placements": {"b": {"position": [9, 9, 9]}}}, "entry": {"id": "a"}, "point": [3, 4, 2.5], "scene": [3, 4, 2.5]}
+  ]
+}

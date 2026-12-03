@@ -373,6 +373,8 @@ class Scene3DHost(WebViewHost):
         self.entries: list[dict[str, Any]] = []
         self.selection: Selection | None = None
         self.picked: dict[str, Any] | None = None
+        # the picked point in its item's own coordinates, so it follows a placement change
+        self._picked_at: tuple[str, np.ndarray] | None = None
         self._files: dict[str, dict[str, str]] = {}  # item key -> derived files
         self._trees: dict[str, KdTree] = {}
         self.set_health("paused", "no data")
@@ -418,6 +420,7 @@ class Scene3DHost(WebViewHost):
             self.entries.append(scene_entry(it.key, i, it.parts, scene, link, root))
         if self.picked is not None and self.picked.get("item") not in self._files:
             self.picked = None  # the picked item left with its collection
+            self._picked_at = None
         self.notify("scene", self.scene_payload())
 
     # -- ports ---------------------------------------------------------------------------------
@@ -475,7 +478,7 @@ class Scene3DHost(WebViewHost):
     ) -> dict[str, Any] | None:
         """The nearest point of any point cloud inside the pick cone; emits the selection
         ``<item key>#<index>`` and tells the page (``picked``, None for a miss)."""
-        best: tuple[float, dict[str, Any]] | None = None
+        best: tuple[float, dict[str, Any], np.ndarray] | None = None
         params = self.view_params()
         o_scene = np.asarray(origin, dtype=np.float64)
         for entry in self.entries:
@@ -484,10 +487,13 @@ class Scene3DHost(WebViewHost):
             tree = self._tree(entry)
             if tree is None:
                 continue
-            # the ray in the item's own coordinates, where its kd-tree is (ADR 0034)
+            # the ray in the item's own coordinates, where its kd-tree is (ADR 0034); an
+            # item flattened by a zero scale is a miss
             matrix = item_matrix(params, entry)
-            o_item, d_item = to_item(matrix, origin, direction)
-            hit = tree.pick_ray(o_item, d_item, tolerance=tolerance)
+            ray = to_item(matrix, origin, direction)
+            if ray is None:
+                continue
+            hit = tree.pick_ray(ray[0], ray[1], tolerance=tolerance)
             if hit is None:
                 continue
             index = hit[0]
@@ -497,11 +503,13 @@ class Scene3DHost(WebViewHost):
                 continue
             if best is None or t < best[0]:
                 at = [float(x) for x in pos]
-                best = (t, {"item": entry["id"], "index": index, "position": at, "distance": t})
+                hit_at = {"item": entry["id"], "index": index, "position": at, "distance": t}
+                best = (t, hit_at, np.asarray(tree.points[index], dtype=np.float64))
         if best is None:
             self.notify("picked", None)
             return None
         self.picked = best[1]
+        self._picked_at = (best[1]["item"], best[2])
         key = f"{best[1]['item']}#{best[1]['index']}"
         self.emit(SELECTION, Selection(keys=[key], last=key))
         self.notify("picked", self.picked)
@@ -511,9 +519,27 @@ class Scene3DHost(WebViewHost):
         """A mesh or splat the page picked (Babylon's own picking): the whole item."""
         pos = [float(x) for x in position] if isinstance(position, list | tuple) else None
         self.picked = {"item": key, "index": None, "position": pos}
+        self._picked_at = None
+        entry = next((e for e in self.entries if e.get("id") == key), None)
+        if pos is not None and entry is not None:
+            local = to_item(item_matrix(self.view_params(), entry), pos, (0.0, 0.0, 0.0))
+            if local is not None:
+                self._picked_at = (key, local[0])
         self.emit(SELECTION, Selection(keys=[key], last=key))
         self.notify("picked", self.picked)
         return self.picked
+
+    def picked_now(self) -> dict[str, Any] | None:
+        """The pick, its position where the item is drawn now: a placement changed since
+        the click moves the picked point with its item (ADR 0034)."""
+        if self.picked is None or self._picked_at is None:
+            return self.picked
+        key, local = self._picked_at
+        entry = next((e for e in self.entries if e.get("id") == key), None)
+        if entry is None:
+            return self.picked
+        pos = to_scene(item_matrix(self.view_params(), entry), local)
+        return {**self.picked, "position": [float(x) for x in pos]}
 
     def _tree(self, entry: dict[str, Any]) -> KdTree | None:
         tree = self._trees.get(entry["id"])
@@ -555,12 +581,15 @@ class Scene3DHost(WebViewHost):
             "points": points,
             "camera": camera.model_dump(mode="json") if isinstance(camera, CameraValue) else None,
             "selection": list(self.selection.keys) if self.selection else [],
-            "picked": self.picked,
+            "picked": self.picked_now(),
             "environment": self.view_params()["environment"],
             "missing": {e["id"]: e["missing"] for e in self.entries if e.get("missing")},
             # ADR 0034: each item's placement, and those whose item is not in the collection
+            # (None while the view has no collection to compare them with)
             "placements": placed,
-            "unused_placements": sorted(k for k in placed if k not in keys),
+            "unused_placements": (
+                sorted(k for k in placed if k not in keys) if self.collection is not None else None
+            ),
         }
 
     def dispose(self) -> None:

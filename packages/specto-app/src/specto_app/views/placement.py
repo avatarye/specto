@@ -68,14 +68,19 @@ def effective_up(params: Mapping[str, Any], entry: Mapping[str, Any]) -> str:
     return VIEW_UP.get(str(params.get("up", "y")), "+y")
 
 
+def _real(x: Any) -> bool:
+    return isinstance(x, int | float) and not isinstance(x, bool) and math.isfinite(x)
+
+
 def _vec3(value: Any, default: float) -> np.ndarray:
-    if isinstance(value, int | float):
+    """A field as the page reads it (``web/3d/placement.js``'s ``vec3``): one finite
+    number for all three, or exactly three finite numbers; anything else (a bool, a
+    string, a nested list, a non-finite entry, another length) is the default."""
+    if _real(value):
         return np.full(3, float(value))
-    try:
-        v = np.asarray(value, dtype=np.float64).reshape(3)
-    except (TypeError, ValueError):
-        return np.full(3, default)
-    return np.where(np.isfinite(v), v, default)
+    if isinstance(value, list | tuple) and len(value) == 3 and all(_real(x) for x in value):
+        return np.asarray(value, dtype=np.float64)
+    return np.full(3, default)
 
 
 def item_matrix(params: Mapping[str, Any], entry: Mapping[str, Any]) -> np.ndarray:
@@ -91,9 +96,17 @@ def item_matrix(params: Mapping[str, Any], entry: Mapping[str, Any]) -> np.ndarr
     return m
 
 
-def to_item(matrix: np.ndarray, origin: Any, direction: Any) -> tuple[np.ndarray, np.ndarray]:
-    """A scene ray in an item's own coordinates (``matrix`` from :func:`item_matrix`)."""
-    inv = np.linalg.inv(matrix)
+def to_item(
+    matrix: np.ndarray, origin: Any, direction: Any
+) -> tuple[np.ndarray, np.ndarray] | None:
+    """A scene ray in an item's own coordinates (``matrix`` from :func:`item_matrix`);
+    None when the item is flattened (a zero scale) and no ray can reach its points."""
+    try:
+        inv = np.linalg.inv(matrix)
+    except np.linalg.LinAlgError:
+        return None
+    if not np.all(np.isfinite(inv)):
+        return None
     o = inv @ np.append(np.asarray(origin, dtype=np.float64).reshape(3), 1.0)
     d = inv[:3, :3] @ np.asarray(direction, dtype=np.float64).reshape(3)
     return o[:3], d

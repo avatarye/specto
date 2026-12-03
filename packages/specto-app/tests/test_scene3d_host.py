@@ -563,3 +563,79 @@ def test_the_first_look_holds_every_item_where_its_placement_puts_it(engine: Eng
     dist = lambda cam: sum(c * c for c in cam["position"]) ** 0.5  # noqa: E731
     assert dist(moved) > 50 * dist(plain)
     assert initial_camera([entry]) == plain  # no params: the bounds as the file has them
+
+
+#: one table of placements both the host and the page check themselves against (ADR 0034)
+PLACEMENTS_TABLE = (
+    Path(__file__).resolve().parents[2] / "specto-web" / "tests" / "fixtures" / "placements.json"
+)
+
+
+def test_the_placement_math_agrees_with_the_table_the_page_checks_too():
+    """placement.py and the page's placement.js read the same table, so they cannot drift:
+    the up turns, then every case's point where its placement puts it, malformed fields
+    falling back as a whole as the page's do."""
+    from specto_app.views.placement import UP_ROTATIONS, _rx, _ry, _rz, item_matrix, to_scene
+
+    table = json.loads(PLACEMENTS_TABLE.read_text(encoding="utf-8"))
+    assert sorted(UP_ROTATIONS) == sorted(table["up_turns"])
+    for preset, (x, y, z) in table["up_turns"].items():
+        assert UP_ROTATIONS[preset] == pytest.approx(_rz(z) @ _ry(y) @ _rx(x), abs=1e-12), preset
+    for case in table["cases"]:
+        got = to_scene(item_matrix(case["params"], case["entry"]), case["point"])
+        assert list(got) == pytest.approx(case["scene"], abs=1e-9), case["name"]
+
+
+def test_a_non_finite_placement_field_falls_back_as_a_whole():
+    """JSON cannot carry one, but a param set from Python can: like the page, a field
+    with any non-finite entry is its default, not patched entry by entry."""
+    from specto_app.views.placement import item_matrix, to_scene
+
+    for bad in (float("nan"), float("inf")):
+        params = {"placements": {"a": {"position": [bad, 0, 5], "scale": [2, bad, 2]}}}
+        assert list(to_scene(item_matrix(params, {"id": "a"}), [3, 4, 2.5])) == [3, 4, 2.5]
+
+
+def test_a_flattened_point_cloud_is_a_miss_and_the_others_still_pick(
+    engine: Engine, tmp_path: Path
+):
+    """A zero scale is schema-valid (and a gizmo scale rounds to it): the item cannot be
+    hit, and the pick goes on to the next point cloud instead of failing them all."""
+    scans = tmp_path / "proj" / "scans"
+    (scans / "twin.ply").write_bytes((scans / "cloud.ply").read_bytes())
+    submit_scene(engine)
+    set_params(engine, {"placements": {"cloud": {"scale": [0, 1, 1]}}})
+    _ctx, host = make_host(engine)
+    hit = host.pick_ray([3.0, 4.0, 12.5], [0.0, 0.0, -1.0], tolerance=0.01)
+    assert hit is not None and hit["item"] == "twin" and hit["index"] == 3
+    set_params(engine, {"placements": {"cloud": {"scale": 0}, "twin": {"scale": [1, 1, 0]}}})
+    assert host.pick_ray([3.0, 4.0, 12.5], [0.0, 0.0, -1.0], tolerance=0.01) is None
+
+
+def test_the_picked_point_moves_with_its_item_when_its_placement_changes(engine: Engine):
+    """The snap's picked position is where the point is drawn now, not where it was drawn
+    at the click; a mesh picked by the page moves with its item too."""
+    submit_scene(engine)
+    _ctx, host = make_host(engine)
+    hit = host.pick_ray([3.0, 4.0, 12.5], [0.0, 0.0, -1.0], tolerance=0.01)
+    assert hit is not None and hit["position"] == pytest.approx([3.0, 4.0, 2.5])
+    set_params(engine, {"placements": {"cloud": {"position": [0, 0, 5]}}})
+    picked = host.snapshot()["picked"]
+    assert picked["item"] == "cloud" and picked["index"] == 3
+    assert picked["position"] == pytest.approx([3.0, 4.0, 7.5])
+    host.select_item("quad", [1.0, 0.0, 0.0])
+    set_params(engine, {"placements": {"quad": {"rotation": [0, 0, 90]}}})
+    assert host.snapshot()["picked"]["position"] == pytest.approx([0.0, 1.0, 0.0])
+
+
+def test_no_placement_is_unused_while_the_view_has_no_collection(engine: Engine):
+    """Before a collection arrives (or after it goes) there is nothing to compare the
+    placements with: the snap says so (None) instead of calling every one gone."""
+    submit_scene(engine)
+    set_params(engine, {"placements": {"cloud": {"up": "-y"}}})
+    _ctx, host = make_host(engine)
+    assert host.snapshot()["unused_placements"] == []
+    host.receive("data", None)
+    snap = host.snapshot()
+    assert snap["placements"] == {"cloud": {"up": "-y"}}
+    assert snap["unused_placements"] is None
