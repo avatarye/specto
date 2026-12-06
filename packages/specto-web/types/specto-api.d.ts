@@ -5,8 +5,8 @@ declare namespace SpectoApi {
   type ApiLevel = 1;
   type SchemaVersion = 2;
   type Effect = "file" | "job" | "watch" | "process";
-  type DataKind = "image2d" | "image_seq" | "video_ref" | "pointcloud" | "mesh" | "splat" | "usd_stage_ref" | "geojson" | "json" | "text" | "markdown" | "html" | "pdf" | "table" | "message_stream" | "pose_track" | "joint_track" | "urdf";
-  type ViewType = "3d" | "gallery" | "html" | "image" | "json" | "map" | "markdown" | "pdf" | "preview" | "scratch" | "text" | "urdf" | "usd" | "video";
+  type DataKind = "image2d" | "image_seq" | "video_ref" | "pointcloud" | "mesh" | "splat" | "usd_stage_ref" | "geojson" | "json" | "text" | "code" | "markdown" | "html" | "pdf" | "table" | "message_stream" | "pose_track" | "joint_track" | "urdf";
+  type ViewType = "3d" | "code" | "gallery" | "html" | "image" | "json" | "map" | "markdown" | "pdf" | "preview" | "scratch" | "text" | "urdf" | "usd" | "video";
   type PortType = "files" | "collection" | "item" | "selection" | "time" | "content" | "camera";
   type LinkKind = "intaker" | "follow" | "read_contents" | "time_map" | "python";
   type CommandName = keyof CommandMap;
@@ -403,6 +403,15 @@ step, nothing journaled). */
     /** By item key: {up, rotation [x,y,z] deg, scale, position [x,y,z] m}. */
     placements?: Record<string, { up?: "+x" | "-x" | "+y" | "-y" | "+z" | "-z"; rotation?: number[]; position?: number[]; scale?: number[]; }>;
   }
+  interface CodeState {
+    /** Wrap long lines. default: false */
+    wrap?: boolean;
+    /** Show the minimap (the file in miniature on the right). default: true */
+    minimap?: boolean;
+    /** Lines to select and scroll to, '120-140' or '120' (1-based, inclusive): how the agent points the user at code. */
+    lines?: string;
+    [key: string]: unknown;
+  }
   interface GalleryState {
     /** default: 192 */
     tile?: number;
@@ -605,6 +614,8 @@ step, nothing journaled). */
   interface ViewStates {
     /** 3D: accepts pointcloud, mesh, splat; host web */
     "3d": _3dState;
+    /** Code: accepts code, text; host web */
+    "code": CodeState;
     /** Gallery: accepts image2d, image_seq, video_ref, pdf, mesh, pointcloud, splat, markdown, html, json, geojson, text; host quick */
     "gallery": GalleryState;
     /** HTML: accepts html; host web */
@@ -619,7 +630,7 @@ step, nothing journaled). */
     "markdown": MarkdownState;
     /** PDF: accepts pdf; host quick */
     "pdf": PdfState;
-    /** Preview: accepts geojson, html, image2d, json, markdown, mesh, pdf, pointcloud, splat, text, video_ref; host quick */
+    /** Preview: accepts code, geojson, html, image2d, json, markdown, mesh, pdf, pointcloud, splat, text, video_ref; host quick */
     "preview": PreviewState;
     /** Scratch pad: accepts nothing; host web */
     "scratch": ScratchState;

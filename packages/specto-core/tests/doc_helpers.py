@@ -50,11 +50,13 @@ def app_plugins(reg: PluginRegistry | None = None) -> PluginRegistry:
         ViewManifest(type="map", label="Map", host="web", accepts=["geojson"]),
         ViewManifest(type="3d", label="3D", host="web", accepts=["pointcloud", "mesh", "splat"]),
         ViewManifest(type="urdf", label="URDF", host="web", accepts=["urdf"]),
+        ViewManifest(type="code", label="Code", host="web", accepts=["code", "text"]),
         ViewManifest(
             type="preview",
             label="Preview",
             host="quick",
             accepts=[
+                "code",
                 "geojson",
                 "html",
                 "image2d",

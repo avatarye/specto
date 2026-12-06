@@ -1,6 +1,6 @@
 """The ``preview`` view host (#106, ADR 0020): the context viewer. It renders the picked
 item of its collection (or the first) by its kind, in the renderer of that kind: the
-image, pdf, video, markdown, json, html or 3D view's own host, made through that view
+image, pdf, video, markdown, json, code, html or 3D view's own host, made through that view
 type's factory and never copied.
 
 One :class:`PreviewHost` per live preview view. It owns ``Specto/Preview/PreviewView.qml``,
@@ -68,11 +68,22 @@ RENDERER_BY_KIND: dict[str, str] = {
     "markdown": "markdown",
     "json": "json",
     "geojson": "json",
-    "text": "json",
+    # source and plain text: the code view's renderer (ADR 0035)
+    "code": "code",
+    "text": "code",
 }
 #: the renderers, first preferred for an item with parts of several kinds (a frame with
 #: its json sidecar shows the frame)
-RENDERERS: tuple[str, ...] = ("image", "video", "pdf", "3d", "html", "markdown", "json")
+RENDERERS: tuple[str, ...] = (
+    "image",
+    "video",
+    "pdf",
+    "3d",
+    "html",
+    "markdown",
+    "json",
+    "code",
+)
 #: renderers fed the shown item alone
 ONE_ITEM: frozenset[str] = frozenset({"video", "3d"})
 OPEN_HINT = "No preview for this kind of file: open it in its own view."
@@ -82,7 +93,7 @@ PREVIEW_MANIFEST = ViewManifest(
     label="Preview",
     host="quick",
     doc="Quick look: the picked item of its collection (or the first) rendered by its "
-    "kind with the image, video, pdf, markdown, json, html or 3D view's own renderer; "
+    "kind with the image, video, pdf, markdown, json, code, html or 3D view's own renderer; "
     "other files show their name and size. The default for a double-click in the file "
     "tree; typed views stay for compositions that need their ports (a video's time).",
     accepts=sorted(RENDERER_BY_KIND),

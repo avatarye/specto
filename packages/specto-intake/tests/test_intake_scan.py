@@ -228,3 +228,27 @@ def test_whole_run_with_namespaced_sources_and_meta():
     assert r.item_count == 240 * 2 + 4  # 4 csv files, yaml excluded, md not included
     assert r.items[0].key.startswith("0:") and r.items[240].key.startswith("1:")
     assert r.kinds == {"image2d": 480, "json": 480, "text": 4}
+
+
+def test_source_files_scan_as_code_by_extension_or_by_name(tmp_path: Path):
+    """ADR 0035: a source file counts under the code kind, a Dockerfile or Makefile (no
+    extension) by its name; the @code alias screens both."""
+    for rel in ("src/main.py", "src/lib.rs", "docker/Dockerfile", "Makefile", "notes.bin"):
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text("x\n")
+    aliases, ext_kinds = scan_env(default_plugins())
+    assert ext_kinds["dockerfile"] == ["code", "text"]
+    everything = scan({"sources": ["."]}, base=tmp_path, aliases=aliases, ext_kinds=ext_kinds)
+    assert everything.kinds == {"code": 4}
+    code = scan(
+        {"sources": ["."], "screener": ["@code"]},
+        base=tmp_path,
+        aliases=aliases,
+        ext_kinds=ext_kinds,
+    )
+    assert sorted(p for it in code.items for p in it.meta["rel"].values()) == [
+        "Makefile",
+        "docker/Dockerfile",
+        "src/lib.rs",
+        "src/main.py",
+    ]

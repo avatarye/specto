@@ -42,6 +42,7 @@ ViewType = Literal[
     "scratch",
     "text",
     "urdf",
+    "code",
 ]
 VIEW_TYPES: tuple[str, ...] = (
     "file_tree",
@@ -59,6 +60,7 @@ VIEW_TYPES: tuple[str, ...] = (
     "scratch",
     "text",
     "urdf",
+    "code",
 )
 #: the context viewer (ADR 0020, SPEC-32): the one view type that follows the file tree's
 #: picks by design; a dedicated view is never one
@@ -95,6 +97,8 @@ VIEW_ROLES: dict[str, ViewRole] = {
     # one robot (SPEC-43, ADR 0029): a viewer, never the root view; its joints follow a
     # joint track at the global clock's time, but it keeps no timeline of its own
     "urdf": "viewer",
+    # one source file, read-only (ADR 0035)
+    "code": "viewer",
 }
 
 #: The roles as the agent reads them (the canvas schema's view type, ADR 0020).
@@ -233,6 +237,14 @@ VIEW_PORTS: dict[str, PortDecl] = {
     # file no view type shows opens in. Its data input takes the pinned link that says
     # which file it stands for; nothing is read from it and nothing goes out
     "text": PortDecl(inputs={"data": "collection"}),
+    # one source file, read-only (ADR 0035): the picked item (or the first) of its
+    # collection; selection keys are ``<item key>#L<a>-L<b>`` (``#L<a>`` for one line),
+    # the lines the user selected going out; a selection set from outside shows its item
+    # and selects its lines, and is not republished
+    "code": PortDecl(
+        inputs={"data": "collection", "selection": "selection"},
+        outputs={"selection": "selection"},
+    ),
     # one robot (SPEC-43, ADR 0029): the picked .urdf (or the first) of its collection;
     # selection keys are ``<item key>#<link name>``; camera is the 3d view's CameraValue;
     # content is the selected link's or joint's properties. The joints (joint tracks) and

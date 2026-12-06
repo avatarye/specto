@@ -576,7 +576,9 @@ def open_file(
         live.remember(tree_id, {"selected": [path]})
         shown = reg.view(CONTEXT_VIEWER)
         kinds = reg.kinds_for_path(path)
-        if shown is None or not kinds or not any(k in shown.accepts for k in kinds):
+        # by the file's first kind: a stage whose text the code view also reads is a
+        # stage, not a text the preview shows (ADR 0035)
+        if shown is None or not kinds or kinds[0] not in shown.accepts:
             tree = live.document()["views"][tree_id]
             return _open_dedicated(live, tree, path, origin=origin, plugins=reg)
         return _open_contextual(live, tree_id, path, prefer=prefer, origin=origin)

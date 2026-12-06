@@ -153,6 +153,10 @@ _Avoid_: loader, importer, parser
 The cheap half of a reader: it decides whether it can handle a file and says which data kind the item is and where its data is.
 _Avoid_: reader, detector, sniffer
 
+**Source file**:
+A file of the `code` data kind: program source, a shader, a script, a build or configuration file, a diff (ADR 0035). Its locator knows it by extension or, for a file without one (`Dockerfile`, `Makefile`), by its whole name; it is text too, so every view that reads text reads it.
+_Avoid_: code file (in prose), script (a script is one kind of source file)
+
 **Decoder**:
 The expensive half of a reader: it turns a located item into pixels, points, text or rows on request, away from the GUI.
 _Avoid_: reader, loader, codec
@@ -216,11 +220,11 @@ A view role: places many items in one space (3D, map).
 _Avoid_: canvas, viewport, world, canvas document
 
 **Preview**:
-The context viewer: a view type with the viewer role that renders the selected item by its kind (image, video, pdf, markdown, json, html, 3D model) with that view type's own renderer, and any other file as a card with its name and size. On a selection it is the contextual view: what Ctrl+double-click in the file tree opens and the agent's quick look; the specific viewers stay for linked compositions that need typed ports such as time, and for dedicated views.
+The context viewer: a view type with the viewer role that renders the selected item by its kind (image, video, pdf, markdown, json, source or plain text, html, 3D model) with that view type's own renderer, and any other file as a card with its name and size. On a selection it is the contextual view: what Ctrl+double-click in the file tree opens and the agent's quick look; the specific viewers stay for linked compositions that need typed ports such as time, and for dedicated views.
 _Avoid_: quick look (for the view), generic viewer, inspector
 
 **Dedicated view**:
-A view opened for one file (a double-click on it in the file tree, the context menu's "Open in its own view", the agent's `canvas.open_file` in dedicated mode): a view of the type that shows the file's kind, fed that one file by a pinned link from the project source, so later picks never change it; labelled `<name> · <folder>`. A file has at most one: opening it again reveals that view. A file no view type shows opens a text view saying "Not supported".
+A view opened for one file (a double-click on it in the file tree, the context menu's "Open in its own view", the agent's `canvas.open_file` in dedicated mode): a view of the type that shows the file's kind (a source or plain-text file: the code view), fed that one file by a pinned link from the project source, so later picks never change it; labelled `<name> · <folder>`. A file has at most one: opening it again reveals that view. A file no view type shows opens a text view saying "Not supported".
 _Avoid_: pinned view (a pinned intaker is the mechanism, not the view), own view (in prose), fixed preview
 
 **Contextual view**:
@@ -230,6 +234,14 @@ _Avoid_: quick look view, live preview, floating preview (that is a floating vie
 **Text view**:
 A view type (`text`, viewer role) showing one short text the canvas document carries; the "Not supported: <name> (<ext>)" view an unsupported file opens in. It accepts no data kind.
 _Avoid_: note (that is a scratch pad page), message view, placeholder
+
+**Code view**:
+A view type (`code`, viewer role) showing one source file or plain-text file of its collection read-only in Monaco: highlighting, line numbers, folding, find, minimap, go to line, word wrap. A file over 16 MB shows its head and says so. Nothing is ever written to the file (ADR 0035).
+_Avoid_: editor, source viewer, text view (that is the "Not supported" view)
+
+**Line key**:
+A selection key that names lines of an item: `<item key>#L<a>-L<b>`, or `<item key>#L<a>` for one line, 1-based and inclusive. What the code view sends out for the lines the user selects and what it selects for a selection it receives; the agent's way to point at code in `params.lines` (ADR 0035).
+_Avoid_: line range (in keys), anchor, permalink
 
 **URDF view**:
 A view type (`urdf`, viewer role, never the root view) showing one robot description (`.urdf`) in a Babylon.js page beside the 3d view's: its links and joints in the ROBOT panel (links nested under the joints that hold them, a slider per moving joint), its pose by its pose source (a joint track, `params.joints` in radians and metres, or the zero pose), the 3d view's camera, environment and VIEW panel. Its meshes resolve through the package resolver; one not found draws as a placeholder and turns health to warn. Specto only views URDF: it never edits one (ADR 0029).

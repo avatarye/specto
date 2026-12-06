@@ -53,6 +53,16 @@ the release and move on their own schedule.
   selection's properties. Selection works both ways; a double-click or F frames. Without
   WebGL the panels still work and health says why. The shared web navigation (viewnav.js)
   gains the usd view's orbit mode, opt-in; the 3d view is unchanged.
+- Source files open in a new read-only `code` view (ADR 0035): Python, C/C++, C#, Rust,
+  Go, JS/TS, Lua, GLSL/HLSL/WGSL, shell, SQL, YAML/TOML/INI, Dockerfile, Makefile/CMake,
+  USDA, diffs, logs and the other languages Monaco knows, with highlighting, line
+  numbers, folding, find, go to line, a minimap and word wrap. Plain text (`.txt`,
+  `.yaml`, `.log`) opens there too instead of the json inspector. The view sniffs the
+  encoding and line endings, shows the first 16 MB of a larger file and says so, and
+  refuses a binary file. Lines the user selects go out on its selection port as
+  `<item key>#L<a>-L<b>`, a selection in selects them, and the agent points at lines
+  with `params.lines`; `snap` reports the file, language, encoding, line count, the
+  visible lines and the selection. Nothing is ever written to the file.
 - A new `urdf` view shows one robot description (SPEC-43.1, ADR 0029; the page is
   SPEC-43.2). A double-click on a `.urdf` opens it. Specto parses the file with the
   standard library (no new dependency; a DOCTYPE or entity declaration is refused) and

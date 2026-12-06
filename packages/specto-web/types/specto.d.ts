@@ -252,6 +252,10 @@ interface Window {
   loadMonaco(): Promise<any>;
   defineSpectoTheme(monaco: any): void;
   monaco: any;
+  /** monaco-drag.js: drag the selected text out of a read-only editor (#185). */
+  SpectoMonacoDrag: { wire(monaco: any, editor: any, box: HTMLElement): void };
+  /** code/languages.js: the code view's own grammars (ADR 0035). */
+  SpectoCodeLanguages: { register(monaco: any): void; readonly ids: string[] };
 }
 type SpectoRect = [number, number, number, number];
 
@@ -329,6 +333,8 @@ declare const SpectoStep: Window["SpectoStep"];
 declare const SpectoZoom: Window["SpectoZoom"];
 declare const SpectoWheel: Window["SpectoWheel"];
 declare const SpectoMarkdown: Window["SpectoMarkdown"];
+declare const SpectoMonacoDrag: Window["SpectoMonacoDrag"];
+declare const SpectoCodeLanguages: Window["SpectoCodeLanguages"];
 declare function loadMonaco(): Promise<any>;
 declare function defineSpectoTheme(monaco: any): void;
 declare const monaco: any;

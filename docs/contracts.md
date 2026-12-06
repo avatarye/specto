@@ -81,7 +81,7 @@ remove `.specto/`); there is no migration (ADR 0017).
   source that is not a view; `project` is never a view key. Every view must be
   reachable from `project` by links (ADR 0018 amendment, #83).
 - View types: `file_tree`, `gallery`, `image`, `video`, `json`, `markdown`, `map`, `3d`,
-  `html`, `pdf`, `preview`, `usd`, `scratch`, `text`, `urdf`
+  `html`, `pdf`, `preview`, `usd`, `scratch`, `text`, `urdf`, `code`
   (`specto_core.ports.VIEW_TYPES`). `params` is a free dict per type; the manifest's
   `defaults` and `describe view:<type>` document the keys. `params.selected` (gallery:
   the picked key; file tree: the picked rows; video: the selected item) is written by
@@ -232,6 +232,7 @@ Two-way links only on `time` and `selection`. Per view type (`VIEW_PORTS`):
 | `preview` | `data`, `selection` | `selection` | |
 | `scratch` | `selection` | `items: collection`, `selection` | |
 | `text` | `data` | | |
+| `code` | `data`, `selection` (`<item key>#L<a>-L<b>` selects those lines) | `selection` (the lines the user selects, as that line key) | |
 | `urdf` | `data`, `camera`, `selection` (`joints` and `time` come with SPEC-43.3) | `camera`, `selection`, `content` | `data, selection -> selection, content`, `camera -> camera` |
 
 The project source `project` has one output, `all_files: files` (the whole folder). The
@@ -562,8 +563,11 @@ before. Thumbnails and posters never open an audio device.
   written for it) and `snap`'s `fallback_reason` name what is missing, and one notice
   says so. A disabled or faked capability is a fallback someone asked for: it says
   nothing. Data kinds: `image2d image_seq video_ref pointcloud mesh splat usd_stage_ref
-  geojson json text markdown table message_stream pose_track joint_track urdf`
-  (`urdf`: a `.urdf` robot description, behind `@urdf`, ADR 0029). `joint_track`
+  geojson json text code markdown table message_stream pose_track joint_track urdf`
+  (`urdf`: a `.urdf` robot description, behind `@urdf`, ADR 0029; `code`: a source
+  file, kinds `code, text`, behind `@code`, by extension or, for a file without one, by
+  the locator's `names` (`dockerfile`, `makefile`), ADR 0035; `kind_key` gives what a
+  file's kinds are looked up by). `joint_track`
   (`specto_readers.joint_track`): a CSV or Parquet table, one time column plus one column
   per joint, located as a track only when its header (or schema) has a numeric time
   column and another numeric column (a locator may refuse an item by content in

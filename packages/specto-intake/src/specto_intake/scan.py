@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from specto_core.kinds import DATA_KINDS, Item, PluginRegistry
+from specto_core.kinds import DATA_KINDS, Item, PluginRegistry, kind_key
 
 from .keys import KeyExtractor, Skipped, ext_of, group_items
 from .screener import Screener, glob_to_regex
@@ -28,13 +28,9 @@ ProgressFn = Callable[[float, str], None]
 
 
 def scan_env(plugins: PluginRegistry) -> tuple[dict[str, list[str]], dict[str, list[str]]]:
-    """``(aliases, ext_kinds)`` from the locator manifests."""
-    ext_kinds: dict[str, list[str]] = {}
-    for lo in sorted(plugins.locators(), key=lambda m: -m.priority):
-        for ext in lo.extensions:
-            lst = ext_kinds.setdefault(ext.lower(), [])
-            lst.extend(k for k in lo.kinds if k not in lst)
-    return plugins.aliases(), ext_kinds
+    """``(aliases, ext_kinds)`` from the locator manifests; ``ext_kinds`` is keyed by
+    extension or, for a file without one, by name (``specto_core.kinds.kind_key``)."""
+    return plugins.aliases(), plugins.ext_kinds()
 
 
 @dataclass
@@ -85,7 +81,7 @@ def kinds_histogram(items: list[Item], ext_kinds: dict[str, list[str]]) -> dict[
     out: dict[str, int] = {}
     for it in items:
         for path in it.parts.values():
-            kinds = ext_kinds.get(ext_of(path.replace("\\", "/")))
+            kinds = ext_kinds.get(kind_key(path))
             if kinds:
                 out[kinds[0]] = out.get(kinds[0], 0) + 1
     return {k: v for k, v in out.items() if k in DATA_KINDS}

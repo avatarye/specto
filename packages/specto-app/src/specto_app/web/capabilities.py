@@ -121,6 +121,8 @@ TILE_HOSTS: tuple[str, ...] = basemaps.tile_hosts()
 #: Other web view types (the 3D view) add their own entry.
 _TYPE_DEFAULTS: dict[str, tuple[str, ...]] = {
     "json": ("params:wrap",),
+    # the footer's wrap and minimap toggles (ADR 0035); `lines` is the agent's, not the page's
+    "code": ("params:wrap", "params:minimap"),
     # `panels` {<name>: {collapsed, width}}: the side panels' state (sidepanel.js, #130)
     "markdown": ("params:panels",),
     "map": (

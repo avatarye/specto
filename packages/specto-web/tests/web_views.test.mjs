@@ -68,6 +68,7 @@ function fakeMonaco() {
     }),
     getTargetAtClientPoint: (x, y) => ({ type: x < 40 ? 3 : 6, position: { lineNumber: y, column: 1 } }),
     setPosition(p) { rec.caret = p; },
+    getModel: () => model,
   };
   const monaco = {
     KeyCode: { PageUp: 11, PageDown: 12 },
@@ -83,7 +84,7 @@ function fakeMonaco() {
 
 async function jsonPage() {
   const { monaco, rec, model } = fakeMonaco();
-  const page = bootPage("json", [...SHARED, "json/main.js"], {
+  const page = bootPage("json", [...SHARED, "monaco-drag.js", "json/main.js"], {
     monaco,
     loadMonaco: () => Promise.resolve(monaco),
     defineSpectoTheme() {},

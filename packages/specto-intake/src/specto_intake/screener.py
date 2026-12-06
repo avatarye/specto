@@ -68,8 +68,16 @@ def glob_to_regex(pattern: str) -> str:
 
 
 def _ext_regex(exts: list[str]) -> str:
-    alts = "|".join(re.escape(e.lstrip(".")) for e in sorted(set(exts)))
-    return rf".*\.(?:{alts})$"
+    """Extensions (``.py``) match the end of the path; an entry without a leading dot
+    is a whole file name an alias knows (``dockerfile``, a locator's ``names``)."""
+    dotted = sorted({e.lstrip(".") for e in exts if e.startswith(".")})
+    names = sorted({e for e in exts if not e.startswith(".")})
+    out = []
+    if dotted:
+        out.append(rf".*\.(?:{'|'.join(re.escape(e) for e in dotted)})")
+    if names:
+        out.append(rf"(?:.*/)?(?:{'|'.join(re.escape(n) for n in names)})")
+    return "(?:" + "|".join(out) + ")$" if len(out) > 1 else out[0] + "$"
 
 
 @dataclass(frozen=True)

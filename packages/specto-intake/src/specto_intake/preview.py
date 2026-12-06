@@ -20,8 +20,9 @@ from pathlib import Path
 from typing import Any
 
 from specto_core.errors import SpectoError
+from specto_core.kinds import kind_key
 
-from .keys import Skipped, ext_of, group_items, strip_ext
+from .keys import Skipped, group_items, strip_ext
 from .screener import Screener
 from .sources import FoundFile, WalkBudget, resolve_root, walk_source
 from .spec import IntakeSpec
@@ -148,7 +149,7 @@ def preview(
     for it in items:
         for role, path in it.parts.items():
             parts[role] = parts.get(role, 0) + 1
-            ks = ext_kinds.get(ext_of(path.replace("\\", "/")))
+            ks = ext_kinds.get(kind_key(path))
             if ks:
                 kinds[ks[0]] = kinds.get(ks[0], 0) + 1
     out.update(

@@ -36,6 +36,17 @@
         { token: "number", foreground: "8a5a00" },
         { token: "string.value.json", foreground: hex(v("--color-added", "#3f8f5a")) },
         { token: "keyword.json", foreground: hex(v("--color-agent", "#b86a2b")) },
+        // the code view's own grammars (code/languages.js): diffs and logs
+        { token: "inserted", foreground: hex(v("--color-added", "#3f8f5a")) },
+        { token: "deleted", foreground: hex(v("--color-removed", "#b5473f")) },
+        { token: "meta.diff.range", foreground: hex(v("--color-accent", "#2f6fab")) },
+        { token: "meta.diff.file", fontStyle: "bold" },
+        { token: "meta.diff.header", foreground: hex(v("--color-text-muted", "#7a7266")) },
+        { token: "log.error", foreground: hex(v("--color-removed", "#b5473f")), fontStyle: "bold" },
+        { token: "log.warn", foreground: hex(v("--color-agent", "#b86a2b")) },
+        { token: "log.info", foreground: hex(v("--color-added", "#3f8f5a")) },
+        { token: "log.debug", foreground: hex(v("--color-text-faint", "#a89f91")) },
+        { token: "log.date", foreground: hex(v("--color-accent", "#2f6fab")) },
       ],
       colors: {
         "editor.background": v("--color-surface", "#ffffff"),

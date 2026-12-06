@@ -10,5 +10,5 @@
     "skipLibCheck": true,
     "types": []
   },
-  "include": ["types/*.d.ts", "web/markdown/main.js", "web/map/main.js"]
+  "include": ["types/*.d.ts", "web/markdown/main.js", "web/map/main.js", "web/code/main.js"]
 }

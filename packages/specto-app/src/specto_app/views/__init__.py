@@ -15,6 +15,7 @@
 | ``preview``  | ``PreviewHost``  | quick | ``Preview/PreviewView.qml`` (one of the above by kind) |
 | ``scratch``  | ``ScratchHost``  | quick | ``Scratch/ScratchView.qml`` (the scratch pad) |
 | ``urdf``     | ``UrdfHost``     | web   | ``urdf/index.html`` (Babylon.js, one robot) |
+| ``code``     | ``CodeViewHost`` | web   | ``code/index.html`` (Monaco, read-only) |
 
 They reach the shell two ways: the ``specto.view_hosts`` entry points in
 ``specto-app``'s ``pyproject.toml`` (loaded by ``HostRegistry`` on construction), and
@@ -25,6 +26,8 @@ from __future__ import annotations
 
 from ..hosts.base import SimpleFactory
 from ..hosts.registry import register_factory
+from .code_view import CodeViewHost
+from .code_view import factory as code_factory
 from .file_tree import FileTreeFactory
 from .gallery import GalleryFactory
 from .html_view import HtmlViewHost
@@ -82,6 +85,7 @@ def factories() -> list[Factory]:
         ScratchFactory(),
         text_factory(),
         urdf_factory(),
+        code_factory(),
     ]
 
 
@@ -100,6 +104,7 @@ def register_builtin_views() -> None:
 
 
 __all__ = [
+    "CodeViewHost",
     "FileTreeFactory",
     "GalleryFactory",
     "HtmlViewHost",

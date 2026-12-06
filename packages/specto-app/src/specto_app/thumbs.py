@@ -91,7 +91,7 @@ PRUNE_EVERY_S = 24 * 3600
 PRUNE_TMP_AGE_S = 3600.0
 
 IMAGE_KINDS = ("image2d", "image_seq")
-TEXT_KINDS = ("markdown", "json", "geojson", "html", "text")
+TEXT_KINDS = ("markdown", "json", "geojson", "html", "code", "text")
 SCENE_KINDS = ("mesh", "pointcloud", "splat", "usd_stage_ref")
 # what a tile shows of an item with several parts: the first kind group that has one
 KIND_ORDER: tuple[tuple[str, ...], ...] = (
@@ -102,6 +102,7 @@ KIND_ORDER: tuple[tuple[str, ...], ...] = (
     ("markdown",),
     ("html",),
     ("geojson", "json"),
+    ("code",),
     ("text",),
 )
 BADGES: dict[str, tuple[str, str]] = {  # kind -> (label, theme colour token)
@@ -109,6 +110,7 @@ BADGES: dict[str, tuple[str, str]] = {  # kind -> (label, theme colour token)
     "json": ("JSON", "changed"),
     "geojson": ("GEOJSON", "changed"),
     "html": ("HTML", "agent"),
+    "code": ("CODE", "accent"),
     "text": ("TEXT", "text_muted"),
     "video_ref": ("VIDEO", "removed"),
     "pdf": ("PDF", "removed"),

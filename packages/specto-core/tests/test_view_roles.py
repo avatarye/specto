@@ -26,6 +26,7 @@ SPEC_ROLES = {
     "map": "scene",
     "text": "viewer",  # SPEC-32: the "Not supported" view, one short text in its native form
     "urdf": "viewer",  # SPEC-43: one robot, never the root view
+    "code": "viewer",  # ADR 0035: one source file, read-only
 }
 
 

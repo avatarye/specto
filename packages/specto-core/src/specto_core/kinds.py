@@ -8,7 +8,7 @@ Manifests are plain data, readable without importing plugin code.
 
 from __future__ import annotations
 
-from pathlib import Path
+from collections.abc import Iterable
 from typing import Any, Literal, Protocol, runtime_checkable
 
 import numpy as np
@@ -36,6 +36,49 @@ _HDRI_SCHEMA: dict[str, Any] = {
     "description": "The HDRI when environment is hdri (and Storm's stand-in for a sky).",
 }
 
+#: the source files the code locator knows (ADR 0035): what the code view highlights;
+#: the language of each is the view's (``specto_app.views.code_lang``)
+# fmt: off
+CODE_EXTENSIONS: tuple[str, ...] = (
+    # Python, C and C++, C#, Rust, Go, JavaScript and TypeScript, Lua
+    ".py", ".pyi", ".pyw",
+    ".c", ".h", ".cc", ".cpp", ".cxx", ".c++", ".hpp", ".hh", ".hxx", ".h++", ".inl", ".ipp",
+    ".cs", ".csx", ".rs", ".go",
+    ".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts", ".tsx",
+    ".lua",
+    # shaders: GLSL, HLSL (and Unreal's), WGSL, Metal
+    ".glsl", ".vert", ".frag", ".geom", ".comp", ".tesc", ".tese",
+    ".rgen", ".rchit", ".rmiss", ".rahit", ".rint", ".rcall", ".mesh", ".task",
+    ".hlsl", ".hlsli", ".fx", ".fxh", ".usf", ".ush", ".wgsl", ".metal",
+    # shell and scripts, SQL
+    ".sh", ".bash", ".zsh", ".ksh", ".ps1", ".psm1", ".bat", ".cmd", ".sql",
+    # configuration and build files (.yaml, .toml are the text locator's, shown the same)
+    ".ini", ".cfg", ".conf", ".properties", ".jsonc", ".json5", ".xml", ".xsd",
+    ".dockerfile", ".mk", ".make", ".cmake", ".gradle", ".bzl", ".tf", ".hcl", ".proto",
+    # changes; OpenUSD's text layers (the usd view's first)
+    ".diff", ".patch", ".usda",
+    # other languages Monaco knows
+    ".java", ".kt", ".kts", ".scala", ".swift", ".m", ".mm", ".rb", ".php", ".pl", ".pm",
+    ".r", ".jl", ".dart", ".ex", ".exs", ".clj", ".fsx", ".vb", ".css", ".scss", ".less",
+    ".graphql", ".gql", ".sol", ".tcl", ".v", ".sv", ".svh",
+)
+# fmt: on
+#: files the code locator knows by their whole name (no extension), lower case
+CODE_NAMES: tuple[str, ...] = (
+    "dockerfile",
+    "containerfile",
+    "makefile",
+    "gnumakefile",
+    "jenkinsfile",
+    "vagrantfile",
+    "gemfile",
+    "rakefile",
+    ".gitignore",
+    ".gitattributes",
+    ".dockerignore",
+    ".editorconfig",
+)
+
 DATA_KINDS: tuple[str, ...] = (
     "image2d",
     "image_seq",
@@ -47,6 +90,7 @@ DATA_KINDS: tuple[str, ...] = (
     "geojson",
     "json",
     "text",
+    "code",
     "markdown",
     "html",
     "pdf",
@@ -67,6 +111,7 @@ DataKind = Literal[
     "geojson",
     "json",
     "text",
+    "code",
     "markdown",
     "html",
     "pdf",
@@ -219,6 +264,9 @@ class LocatorManifest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str
     extensions: list[str] = Field(default_factory=list)  # ".jpg"
+    #: whole file names for files that have no extension ("dockerfile"), matched
+    #: case-insensitively; tried only when the extension finds no kind
+    names: list[str] = Field(default_factory=list)
     aliases: list[str] = Field(default_factory=list)  # "@images"
     kinds: list[DataKind] = Field(default_factory=list)
     priority: int = 10
@@ -248,6 +296,27 @@ class PluginManifest(BaseModel):
     decoders: list[DecoderManifest] = Field(default_factory=list)
     commands: list[str] = Field(default_factory=list)
     intake_aliases: dict[str, list[str]] = Field(default_factory=dict)  # "@images" -> exts
+
+
+def kind_key(path: str) -> str:
+    """What a file's kinds are looked up by: its extension, lower case (``.py``; the last
+    one, ``.gz`` for ``a.tar.gz``), or for a file without one its whole name, lower case
+    (``dockerfile``). A leading dot is a name, not an extension (``.gitignore``)."""
+    name = path.replace("\\", "/").rsplit("/", 1)[-1]
+    if "." in name[1:]:
+        return name[name.rindex(".", 1) :].lower()
+    return name.lower()
+
+
+def ext_kinds_of(locators: Iterable[LocatorManifest]) -> dict[str, list[str]]:
+    """``{extension or file name: [data kinds]}`` over ``locators``, highest priority
+    first (``PluginRegistry.ext_kinds``; the intake's scan builds the same table)."""
+    out: dict[str, list[str]] = {}
+    for lo in sorted(locators, key=lambda m: -m.priority):
+        for ext in [*lo.extensions, *lo.names]:
+            lst = out.setdefault(ext.lower(), [])
+            lst.extend(k for k in lo.kinds if k not in lst)
+    return out
 
 
 class PluginRegistry:
@@ -303,17 +372,15 @@ class PluginRegistry:
         for lo in self._locators.values():
             for alias in lo.aliases:
                 out.setdefault(alias, []).extend(lo.extensions)
+                out[alias].extend(n.lower() for n in lo.names)
         return {k: sorted(set(v)) for k, v in out.items()}
 
     def ext_kinds(self) -> dict[str, list[str]]:
-        """``{extension: [data kinds]}`` over every locator, highest priority first; plain
-        data so an intaker resolve can take it into a worker process."""
-        out: dict[str, list[str]] = {}
-        for lo in sorted(self._locators.values(), key=lambda m: -m.priority):
-            for ext in lo.extensions:
-                lst = out.setdefault(ext.lower(), [])
-                lst.extend(k for k in lo.kinds if k not in lst)
-        return out
+        """``{extension or file name: [data kinds]}`` over every locator, highest priority
+        first (a name, ``dockerfile``, stands for a file without an extension, looked up
+        by ``kind_key``); plain data so an intaker resolve can take it into a worker
+        process."""
+        return ext_kinds_of(self._locators.values())
 
     def kinds_for_extension(self, ext: str) -> list[DataKind]:
         ext = ext.lower()
@@ -324,7 +391,16 @@ class PluginRegistry:
         return out
 
     def kinds_for_path(self, path: str) -> list[DataKind]:
-        return self.kinds_for_extension(Path(path).suffix)
+        """The kinds of ``path`` by its extension; a file without one (``Dockerfile``)
+        by its whole name (``LocatorManifest.names``)."""
+        key = kind_key(path)
+        if key.startswith("."):
+            return self.kinds_for_extension(key)
+        out: list[DataKind] = []
+        for lo in sorted(self._locators.values(), key=lambda m: -m.priority):
+            if key in (n.lower() for n in lo.names):
+                out.extend(k for k in lo.kinds if k not in out)
+        return out
 
     def typed_view_for(self, path: str) -> str | None:
         """The view type that shows a file of ``path``'s kind in a view of its own (SPEC-32:
@@ -641,6 +717,16 @@ BUILTIN_LOCATORS: list[LocatorManifest] = [
         extensions=[".txt", ".csv", ".yaml", ".yml", ".toml", ".log"],
         aliases=["@text"],
         kinds=["text"],
+        priority=5,
+    ),
+    # source code, what the code view shows (ADR 0035); text too, so every view that
+    # reads text keeps reading it. Its .usda is the usd view's first (priority below it)
+    LocatorManifest(
+        name="code",
+        extensions=list(CODE_EXTENSIONS),
+        names=list(CODE_NAMES),
+        aliases=["@code"],
+        kinds=["code", "text"],
         priority=5,
     ),
     LocatorManifest(

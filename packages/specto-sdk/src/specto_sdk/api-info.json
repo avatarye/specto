@@ -664,7 +664,7 @@
     "additionalProperties": false,
     "properties": {
      "type": {
-      "description": "The view type, with its role: file_tree (browser), gallery (browser), image (viewer), video (player), json (viewer), markdown (viewer), map (scene), 3d (scene), html (viewer), pdf (viewer), preview (viewer), usd (player), scratch (browser), text (viewer), urdf (viewer). A browser shows many items of a collection and outputs a selection; a viewer shows the one selected item in its native form; a player is a viewer whose item has a timeline; a scene places many items in one space. A browser's selection feeds a viewer or player: the gallery browses, the image view or video shows what it picks.",
+      "description": "The view type, with its role: file_tree (browser), gallery (browser), image (viewer), video (player), json (viewer), markdown (viewer), map (scene), 3d (scene), html (viewer), pdf (viewer), preview (viewer), usd (player), scratch (browser), text (viewer), urdf (viewer), code (viewer). A browser shows many items of a collection and outputs a selection; a viewer shows the one selected item in its native form; a player is a viewer whose item has a timeline; a scene places many items in one space. A browser's selection feeds a viewer or player: the gallery browses, the image view or video shows what it picks.",
       "enum": [
        "file_tree",
        "gallery",
@@ -680,7 +680,8 @@
        "usd",
        "scratch",
        "text",
-       "urdf"
+       "urdf",
+       "code"
       ],
       "title": "Type",
       "type": "string"
@@ -2730,6 +2731,7 @@
   "geojson",
   "json",
   "text",
+  "code",
   "markdown",
   "html",
   "pdf",
@@ -2760,6 +2762,7 @@
    "two_way": false,
    "inputs_of": [
     "3d",
+    "code",
     "file_tree",
     "gallery",
     "html",
@@ -2797,6 +2800,7 @@
    "two_way": true,
    "inputs_of": [
     "3d",
+    "code",
     "file_tree",
     "gallery",
     "html",
@@ -2812,6 +2816,7 @@
    ],
    "outputs_of": [
     "3d",
+    "code",
     "gallery",
     "html",
     "image",
