@@ -1,6 +1,6 @@
 // @ts-check
 /// <reference path="../../types/specto.d.ts" />
-/* The code view (ADR 0035): one source file, read-only, in Monaco, with syntax
+/* The code view (ADR 0036): one source file, read-only, in Monaco, with syntax
  * highlighting, line numbers, folding, find (Ctrl+F), go to line (Ctrl+G), the minimap
  * and word wrap. Python sends `item` {key, url, role, name, file, language, encoding,
  * eol, lines, bytes, truncated, binary, select} (or {key, url: null, reason}); a file

@@ -566,7 +566,7 @@ before. Thumbnails and posters never open an audio device.
   geojson json text code markdown table message_stream pose_track joint_track urdf`
   (`urdf`: a `.urdf` robot description, behind `@urdf`, ADR 0029; `code`: a source
   file, kinds `code, text`, behind `@code`, by extension or, for a file without one, by
-  the locator's `names` (`dockerfile`, `makefile`), ADR 0035; `kind_key` gives what a
+  the locator's `names` (`dockerfile`, `makefile`), ADR 0036; `kind_key` gives what a
   file's kinds are looked up by). `joint_track`
   (`specto_readers.joint_track`): a CSV or Parquet table, one time column plus one column
   per joint, located as a track only when its header (or schema) has a numeric time

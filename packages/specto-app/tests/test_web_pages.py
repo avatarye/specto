@@ -2,7 +2,7 @@
 the footer with its step controls (``chrome.test.mjs``), and what the map, markdown,
 json and html pages build from their notifications and send back
 (``web_views.test.mjs``), the scratch pad's page (``scratch_page.test.mjs``, #184) and
-the code view's (``code_page.test.mjs``, ADR 0035), against a small page DOM built from
+the code view's (``code_page.test.mjs``, ADR 0036), against a small page DOM built from
 each page's own index.html. Skipped when node is not on the PATH."""
 
 from __future__ import annotations

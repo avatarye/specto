@@ -97,7 +97,7 @@ VIEW_ROLES: dict[str, ViewRole] = {
     # one robot (SPEC-43, ADR 0029): a viewer, never the root view; its joints follow a
     # joint track at the global clock's time, but it keeps no timeline of its own
     "urdf": "viewer",
-    # one source file, read-only (ADR 0035)
+    # one source file, read-only (ADR 0036)
     "code": "viewer",
 }
 
@@ -237,7 +237,7 @@ VIEW_PORTS: dict[str, PortDecl] = {
     # file no view type shows opens in. Its data input takes the pinned link that says
     # which file it stands for; nothing is read from it and nothing goes out
     "text": PortDecl(inputs={"data": "collection"}),
-    # one source file, read-only (ADR 0035): the picked item (or the first) of its
+    # one source file, read-only (ADR 0036): the picked item (or the first) of its
     # collection; selection keys are ``<item key>#L<a>-L<b>`` (``#L<a>`` for one line),
     # the lines the user selected going out; a selection set from outside shows its item
     # and selects its lines, and is not republished

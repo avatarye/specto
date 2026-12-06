@@ -1,4 +1,4 @@
-"""Seam 2: the ``code`` host on ports, headless (ADR 0035). ``data`` is the collection its
+"""Seam 2: the ``code`` host on ports, headless (ADR 0036). ``data`` is the collection its
 intaker resolved and ``selection`` picks the item and, with ``#L<a>-L<b>``, its lines;
 the page gets the item's URL with its language, encoding, line endings and line count;
 lines the user selects go out on ``selection`` as ``<item key>#L<a>-L<b>``; nothing is

@@ -278,7 +278,7 @@ def test_a_double_click_opens_a_dedicated_view_of_the_files_kind(live: LiveCanva
         ("look/e.pdf", "pdf"),
         ("look/f.html", "html"),
         ("look/g.json", "json"),
-        ("look/h.txt", "code"),  # ADR 0035: plain text shows in the code view
+        ("look/h.txt", "code"),  # ADR 0036: plain text shows in the code view
         ("src/main.py", "code"),
     ]:
         v = gestures.open_file(live, "fege", path, mode="dedicated", plugins=plugins).view

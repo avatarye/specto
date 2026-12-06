@@ -1,4 +1,4 @@
-"""``code`` view (ADR 0035): one source or plain-text file of its collection, read-only, in
+"""``code`` view (ADR 0036): one source or plain-text file of its collection, read-only, in
 Monaco: syntax highlighting, line numbers, folding, find, the minimap, go to line and a
 word wrap toggle. Ports per ADR 0014: ``data`` (the collection its intaker resolved) and
 ``selection`` in, ``selection`` out.

@@ -144,7 +144,7 @@ def test_a_usd_view_may_be_the_root_view(engine: Engine):
 def test_usd_files_are_stages_by_extension_under_the_usd_alias(engine: Engine):
     for ext in (".usd", ".usdc", ".usdz"):
         assert engine.plugins.kinds_for_extension(ext) == ["usd_stage_ref"]
-    # a text layer is a stage first; its source is code for the code view (ADR 0035)
+    # a text layer is a stage first; its source is code for the code view (ADR 0036)
     for ext in (".usda", ".USDA"):
         assert engine.plugins.kinds_for_extension(ext) == ["usd_stage_ref", "code", "text"]
     assert engine.plugins.aliases()["@usd"] == [".usd", ".usda", ".usdc", ".usdz"]

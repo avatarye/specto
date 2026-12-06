@@ -36,7 +36,7 @@ _HDRI_SCHEMA: dict[str, Any] = {
     "description": "The HDRI when environment is hdri (and Storm's stand-in for a sky).",
 }
 
-#: the source files the code locator knows (ADR 0035): what the code view highlights;
+#: the source files the code locator knows (ADR 0036): what the code view highlights;
 #: the language of each is the view's (``specto_app.views.code_lang``)
 # fmt: off
 CODE_EXTENSIONS: tuple[str, ...] = (
@@ -719,7 +719,7 @@ BUILTIN_LOCATORS: list[LocatorManifest] = [
         kinds=["text"],
         priority=5,
     ),
-    # source code, what the code view shows (ADR 0035); text too, so every view that
+    # source code, what the code view shows (ADR 0036); text too, so every view that
     # reads text keeps reading it. Its .usda is the usd view's first (priority below it)
     LocatorManifest(
         name="code",
