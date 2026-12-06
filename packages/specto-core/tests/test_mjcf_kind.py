@@ -21,7 +21,8 @@ MJCF = b'<mujoco model="arm"><worldbody/></mujoco>'
 def test_an_xml_file_is_of_the_mjcf_kind_behind_the_mjcf_alias():
     plugins = default_plugins()
     assert "mjcf" in DATA_KINDS
-    assert plugins.kinds_for_path("robots/panda.xml") == ["mjcf"]
+    # MJCF first; an .xml is source code too (ADR 0035), what any other .xml opens as
+    assert plugins.kinds_for_path("robots/panda.xml") == ["mjcf", "code", "text"]
     assert plugins.aliases()["@mjcf"] == [".xml"]
 
 
@@ -46,9 +47,10 @@ def test_the_root_element_is_read_from_a_files_first_bytes(head: bytes, root: st
 def test_only_an_xml_whose_root_is_mujoco_has_a_view_of_its_own():
     plugins = app_plugins()
     assert plugins.typed_view_for("robots/panda.xml", head=lambda: MJCF) == "urdf"
-    assert plugins.typed_view_for("pkg/package.xml", head=lambda: b"<package/>") is None
+    # another .xml is code (ADR 0035), never a robot
+    assert plugins.typed_view_for("pkg/package.xml", head=lambda: b"<package/>") == "code"
     # nothing to read the head with (a canvas without a project): not an MJCF
-    assert plugins.typed_view_for("robots/panda.xml") is None
+    assert plugins.typed_view_for("robots/panda.xml") == "code"
     assert plugins.typed_view_for("robots/arm.urdf") == "urdf"  # an extension that decides
 
 
@@ -66,8 +68,7 @@ def test_a_double_click_on_an_mjcf_opens_the_urdf_view_and_other_xml_does_not(tm
     (feed,) = [ln for ln in doc["links"].values() if ln["target"]["view"] == opened.view]
     assert feed["params"]["sources"] == ["robots/panda.xml"] and feed["scope"] == "pinned"
     other = gestures.open_file(live, tree, "package.xml", mode="dedicated", plugins=plugins)
-    view = live.document()["views"][other.view]
-    assert view["type"] == "text" and view["params"]["text"] == "Not supported: package.xml (.xml)"
+    assert live.document()["views"][other.view]["type"] == "code"  # source, read-only
     # Ctrl+double-click: the preview has no robot renderer, so the dedicated view again
     again = gestures.open_file(live, tree, "robots/panda.xml", mode="contextual", plugins=plugins)
     assert again.mode == "dedicated" and again.view == opened.view
@@ -81,4 +82,4 @@ def test_a_path_out_of_the_project_is_never_read_for_its_kind(tmp_path: Path):
     opened = gestures.open_file(
         live, tree, "../outside.xml", mode="dedicated", plugins=app_plugins()
     )
-    assert live.document()["views"][opened.view]["type"] == "text"
+    assert live.document()["views"][opened.view]["type"] != "urdf"  # its head never read
