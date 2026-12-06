@@ -133,7 +133,7 @@ test("primitives through MeshBuilder: URDF's cylinder stands on Z, sizes from th
   assert.equal(box.material.backFaceCulling, false);
 });
 
-test("MJCF's shapes: a capsule stands on Z with its caps beyond its length, an ellipsoid is a sphere of three diameters (ADR 0035)", async () => {
+test("MJCF's shapes: a capsule stands on Z with its caps beyond its length, an ellipsoid is a sphere of three diameters (ADR 0036)", async () => {
   const page = bootPage();
   const model = JSON.parse(JSON.stringify(ARM));
   const base = model.links.find((l) => l.name === "base_link");

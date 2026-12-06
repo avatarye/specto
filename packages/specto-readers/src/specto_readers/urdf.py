@@ -899,7 +899,7 @@ def build_robot(
     converted, packages, scope, actuated, parse_ms}`` (module docstring; ``uses``: per
     role of ``files``, the references it answers, ``{link, kind, uri}``; ``converted``: the
     DAEs' GLBs, which may lie in the cache; ``scope``: the folders any other served file
-    lies in). The file's root element says what it is, never its name (ADR 0035):
+    lies in). The file's root element says what it is, never its name (ADR 0036):
     ``<robot>`` is a URDF, ``<mujoco>`` an MJCF, read by ``specto_readers.mjcf`` into the
     same model (``format``: ``urdf`` or ``mjcf``; ``notes``: what an MJCF holds that is not
     shown). With

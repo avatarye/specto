@@ -1,4 +1,4 @@
-"""MuJoCo's MJCF in the urdf view's host (ADR 0035): an ``.xml`` item whose root is
+"""MuJoCo's MJCF in the urdf view's host (ADR 0036): an ``.xml`` item whose root is
 ``<mujoco>`` is parsed into the same model, its meshes served the same way, and posed
 through the same ``params.joints``; what the model holds that Specto does not show turns
 health amber, and an ``.xml`` that is no robot says what it is."""

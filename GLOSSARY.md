@@ -248,7 +248,7 @@ A view type (`urdf`, viewer role, never the root view) showing one robot descrip
 _Avoid_: robot view, URDF viewer (in prose), 3d view mode
 
 **MJCF**:
-MuJoCo's robot model format: an `.xml` file whose root element is `<mujoco>` (data kind `mjcf`, alias `@mjcf`). The URDF view shows one as it shows a URDF: bodies as links, a body's joints as a chain of joints, geoms as visuals and collisions, posed through `params.joints` in MuJoCo's qpos units (radians and metres). Its meshes are found under its `meshdir`, inside the project only. Specto views and poses it; it does not run its physics (ADR 0035).
+MuJoCo's robot model format: an `.xml` file whose root element is `<mujoco>` (data kind `mjcf`, alias `@mjcf`). The URDF view shows one as it shows a URDF: bodies as links, a body's joints as a chain of joints, geoms as visuals and collisions, posed through `params.joints` in MuJoCo's qpos units (radians and metres). Its meshes are found under its `meshdir`, inside the project only. Specto views and poses it; it does not run its physics (ADR 0036).
 _Avoid_: MuJoCo file, mujoco view, scene (for the model file)
 
 **Package resolver**:

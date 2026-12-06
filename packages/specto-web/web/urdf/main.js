@@ -9,7 +9,7 @@
  * `port:camera` and `port:selection` move the camera and the selection without an echo.
  *
  * Geometry: box, cylinder and sphere through MeshBuilder (URDF's cylinder stands on Z),
- * and MJCF's capsule and ellipsoid (ADR 0035);
+ * and MJCF's capsule and ellipsoid (ADR 0036);
  * meshes through Babylon's loaders by `ext` (stl, obj, glb, gltf), each file loaded once
  * and cloned per use (the clones share its geometry); collision geometry built the first
  * time a collision mode shows. A mesh that is missing (url null) or fails to load draws a
@@ -358,7 +358,7 @@
       return c;
     }
     if (g.type === "sphere") return BABYLON.MeshBuilder.CreateSphere(name, { diameter: 2 * (g.radius || 0.05), segments: 24 }, scene);
-    // MJCF's shapes (ADR 0035): a capsule's length is its cylinder part, along Z
+    // MJCF's shapes (ADR 0036): a capsule's length is its cylinder part, along Z
     if (g.type === "capsule") {
       const r = g.radius || 0.05;
       const c = BABYLON.MeshBuilder.CreateCapsule(name, { radius: r, height: (g.length || 0) + 2 * r, tessellation: 32, capSubdivisions: 8 }, scene);

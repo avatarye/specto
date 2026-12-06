@@ -1,4 +1,4 @@
-"""MuJoCo's MJCF as the urdf view's robot model (ADR 0035): a second reader beside
+"""MuJoCo's MJCF as the urdf view's robot model (ADR 0036): a second reader beside
 ``specto_readers.urdf``, feeding the same host/page contract (ADR 0029).
 
 ``mjcf_model(root, path, scope=...)`` takes the parsed ``<mujoco>`` element of the model

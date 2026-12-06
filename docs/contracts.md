@@ -568,7 +568,7 @@ before. Thumbnails and posters never open an audio device.
   file, kinds `code, text`, behind `@code`, by extension or, for a file without one, by
   the locator's `names` (`dockerfile`, `makefile`), ADR 0035; `kind_key` gives what a
   file's kinds are looked up by; `mjcf`: MuJoCo's model format, every `.xml` by
-  extension behind `@mjcf`, ADR 0035: its locator carries a content test,
+  extension behind `@mjcf`, ADR 0036: its locator carries a content test,
   `LocatorManifest.content` naming one of `kinds.CONTENT_TESTS`, and
   `PluginRegistry.typed_view_for(path, head)` counts such a locator only when the file's
   first `HEAD_BYTES` pass it, so a double-click opens the urdf view for an `.xml` whose
@@ -900,7 +900,7 @@ register_factory(SimpleFactory("gallery", GalleryHost, plugin=GALLERY_PLUGIN))
   urdf resolver uses `path_refusal`, `file_uri_path` and `under`.
 - URDF view (SPEC-43, ADR 0029, `specto_app.views.urdf_view`): `UrdfHost` is a web host
   (`urdf/index.html`, Babylon.js) for one robot. It parses the shown `.urdf` item, or
-  `.xml` item (MuJoCo's MJCF, ADR 0035), on the
+  `.xml` item (MuJoCo's MJCF, ADR 0036), on the
   job manager (`specto_readers.urdf.served_robot`: `build_robot(path, package_paths,
   search_roots, environ, text, cache_dir) -> {model, format, notes, files, uses, converted,
   packages, scope, actuated, parse_ms}`, then the load check below; the root element says

@@ -5,7 +5,7 @@ One robot at a time in a Babylon.js page (``web/urdf/index.html``, SPEC-43.2) be
 0029's host and page contract:
 
 - ``data`` in: the robots its intaker delivered (``.urdf`` items, and ``.xml`` items,
-  which are MuJoCo's MJCF when their root element is ``<mujoco>``, ADR 0035); the picked
+  which are MuJoCo's MJCF when their root element is ``<mujoco>``, ADR 0036); the picked
   one (a selection's key, else ``params.selected``, else the first) is parsed on the job
   manager (``specto_readers.urdf.build_robot``: the standard library's XML parser plus
   Specto's ``package://`` resolver, with ``params.package_paths`` first; it tells the

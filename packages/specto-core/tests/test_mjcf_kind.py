@@ -1,4 +1,4 @@
-"""MuJoCo's MJCF in core's vocabulary (ADR 0035): the ``mjcf`` data kind, which an
+"""MuJoCo's MJCF in core's vocabulary (ADR 0036): the ``mjcf`` data kind, which an
 ``.xml`` file has only when its root element is ``<mujoco>`` (an extension that names a
 thousand formats decides nothing), behind the ``@mjcf`` alias, shown by the urdf view."""
 

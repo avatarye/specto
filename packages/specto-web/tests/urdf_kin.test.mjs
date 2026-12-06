@@ -127,7 +127,7 @@ test("the tree nests links under the joints that hold them, with type letters", 
   assert.equal(find(t, "joint:wrist_fix").children[0], gripper);
   assert.deepEqual(plain(gripper.children.map((j) => j.name)), ["gripper_joint", "finger_mimic", "tool_fix"]);
   assert.deepEqual(["revolute", "prismatic", "continuous", "fixed"].map(K.typeLetter), ["R", "P", "C", "F"]);
-  // MJCF's ball joint (ADR 0035): three degrees of freedom, no slider
+  // MJCF's ball joint (ADR 0036): three degrees of freedom, no slider
   assert.equal(K.typeLetter("ball"), "B");
   assert.equal(K.moving({ type: "ball" }), false);
   assert.match(K.NO_SLIDER.ball, /three degrees of freedom/);

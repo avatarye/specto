@@ -5,7 +5,7 @@ nothing in Specto, its tests or its build reads them.
     uv run --no-sync python tools/fetch_sample_robot.py <dest> [--sample ur5|panda]
 
 ``ur5`` is a URDF with its ROS package, ``panda`` MuJoCo's MJCF model of the Franka Panda
-(ADR 0035). Writes the sample under ``<dest>/<its folder>/`` in the layout its references
+(ADR 0036). Writes the sample under ``<dest>/<its folder>/`` in the layout its references
 expect, each file from a pinned commit and checked against the size and sha256 recorded
 here; a file already there that passes is not fetched again, one that fails after the
 fetch is removed and the script exits 2. A sample of many files (``panda``) records one

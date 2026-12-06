@@ -308,7 +308,7 @@ def xml_root(head: bytes) -> str | None:
 
 #: content tests by name: what a file's first ``HEAD_BYTES`` must look like
 CONTENT_TESTS: dict[str, Callable[[bytes], bool]] = {
-    # MuJoCo's MJCF (ADR 0035): an XML file whose root element is <mujoco>
+    # MuJoCo's MJCF (ADR 0036): an XML file whose root element is <mujoco>
     "mjcf": lambda head: xml_root(head) == "mujoco",
 }
 
@@ -453,7 +453,7 @@ class PluginRegistry:
         kinds: the markdown view over the json inspector, the map over the json
         inspector for geojson), ties by type name. One table: the manifests.
 
-        A locator with a content test (``.xml`` as MJCF, ADR 0035) counts only when the
+        A locator with a content test (``.xml`` as MJCF, ADR 0036) counts only when the
         file's first bytes pass it: ``head`` reads them (called at most once, and only
         for such a locator); without ``head`` the file cannot be told, so it does not."""
         ext = Path(path).suffix.lower()
@@ -853,7 +853,7 @@ BUILTIN_LOCATORS: list[LocatorManifest] = [
         kinds=["urdf"],
         priority=10,
     ),
-    # MuJoCo's MJCF, the urdf view's second format (ADR 0035). It has no extension of its
+    # MuJoCo's MJCF, the urdf view's second format (ADR 0036). It has no extension of its
     # own: an .xml is one when its root element is <mujoco>, which a double-click checks
     # (``content``) and the view's host says of any other file it is handed
     LocatorManifest(

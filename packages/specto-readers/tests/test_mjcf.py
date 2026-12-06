@@ -1,4 +1,4 @@
-"""MuJoCo's MJCF as the urdf view's robot model (ADR 0035): the body tree as links and
+"""MuJoCo's MJCF as the urdf view's robot model (ADR 0036): the body tree as links and
 joints of the host/page contract (ADR 0029), with includes, defaults classes, the
 compiler's angle and asset folders, every orientation form, and the same file rules as a
 URDF (nothing outside the project, no DOCTYPE, no network)."""

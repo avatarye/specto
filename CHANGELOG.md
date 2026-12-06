@@ -24,7 +24,7 @@ the release and move on their own schedule.
   source; 0 lifts the cap). Uncapped, Storm drew a small view thousands of times a
   second in bursts between idles while the camera was dragged, which made some
   MacBooks' power coils whine; the paced load is even and two frames stay in flight.
-- The urdf view shows MuJoCo's MJCF (ADR 0035): an `.xml` whose root element is
+- The urdf view shows MuJoCo's MJCF (ADR 0036): an `.xml` whose root element is
   `<mujoco>` opens in it on a double-click (any other `.xml` opens as before), and
   `canvas.open_file` does the same. Specto reads it with the standard library, nothing of
   MuJoCo: bodies as links under a `world` root, a body's joints as a chain, `<include>`
