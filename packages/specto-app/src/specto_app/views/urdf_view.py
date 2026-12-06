@@ -89,10 +89,9 @@ URDF_MANIFEST = ViewManifest(
     type="urdf",
     label="URDF",
     host="web",
-    doc="One robot (.urdf, or MuJoCo MJCF .xml), read-only; pose it by params.joints. "
-    "Meshes resolve by params.package_paths, then package.xml, ROS_PACKAGE_PATH, "
-    "AMENT_PREFIX_PATH (MJCF: its meshdir, in the project); a missing one is a "
-    "placeholder, health warn, in snap.",
+    doc="One robot (.urdf or MJCF .xml), read-only, posed by params.joints. Meshes "
+    "resolve by params.package_paths, package.xml, ROS_PACKAGE_PATH, AMENT_PREFIX_PATH "
+    "(MJCF: its meshdir); a missing mesh is a placeholder.",
     guide="Shows the picked item (or the first; params.selected is its key) and steps "
     "through the rest; never edit the URDF. A click selects a link: <item key>#<link name> "
     "on selection, the link's or joint's properties on content; the camera port is shared "
