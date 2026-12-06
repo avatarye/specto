@@ -351,8 +351,10 @@ def cards_of(ref: str) -> dict[str, dict]:
 #: prompt cache after turn one. On main it was 24.3k; the slimmed cards (one clause per
 #: param, the guidance in describe), the defaults folded into the param lines and the
 #: ports without their propagation bring it to about 17.5k, leaving room for the URDF
-#: view's card (about 1.8k) and little else
-REFERENCE_BUDGET = 19500
+#: view's card (about 1.8k) and little else. The code view's card (0.6k, its detail in
+#: describe) raised it to 20500 (ADR 0036): main sat at 19.47k with nothing left to cut
+#: that an agent does not use to pick a view
+REFERENCE_BUDGET = 20500
 
 
 def test_the_real_reference_with_the_app_s_views_fits_its_budget():

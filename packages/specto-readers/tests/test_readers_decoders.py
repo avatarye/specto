@@ -51,6 +51,7 @@ def test_manifest_matches_core_vocabulary():
     d = describe()
     assert set(d["registered"]["decoders"]) == {"image", "joint_track", "json", "text", "usd_info"}
     assert set(d["registered"]["locators"]) == {
+        "code",
         "container",
         "geojson",
         "html",

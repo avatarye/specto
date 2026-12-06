@@ -49,19 +49,16 @@ CODE_MANIFEST = ViewManifest(
     type="code",
     label="Code",
     host="web",
-    doc="One source or plain-text file, read-only (Python, C/C++, C#, Rust, Go, JS/TS, "
-    "Lua, GLSL/HLSL/WGSL, shell, SQL, YAML/TOML/INI, Dockerfile, Makefile/CMake, USDA, "
-    "diffs, logs and more): the picked item of its collection (or the first), stepping "
-    "through the rest, with syntax highlighting, line numbers, folding, find, a minimap, "
-    "go to line and word wrap. Lines the user selects go out on selection as <item "
-    "key>#L<a>-L<b>; a selection in with #L<a>-L<b> selects and reveals those lines. "
-    "Point the user at lines with params.lines. snap reports the file, its language, "
-    "encoding, line endings, line count, the visible lines and the selection. Nothing "
-    "is written to the file.",
-    guide="Ctrl+F finds, Ctrl+G goes to a line (Cmd on macOS); the footer folds all, "
-    "shows or hides the minimap and wraps long lines. PageUp / PageDown scroll; Alt+"
-    "PageUp / Alt+PageDown step through the collection. A file over 16 MB shows its "
-    "first 16 MB and says so.",
+    doc="One source or plain-text file, read-only, in Monaco. Selected lines go out as "
+    "<item key>#L<a>-L<b>; one coming in selects them; params.lines points the user at "
+    "lines.",
+    guide="Any language Monaco knows plus GLSL/HLSL/WGSL, USDA, Dockerfile, Makefile/CMake "
+    "and logs; the picked item of its collection (or the first), stepping through the "
+    "rest. snap reports the file, language, encoding, line endings, line count, visible "
+    "lines and selection; nothing is written to the file. Ctrl+F finds, Ctrl+G goes to "
+    "a line (Cmd on macOS); the footer folds all, shows or hides the minimap and wraps "
+    "long lines. PageUp / PageDown scroll; Alt+PageUp / Alt+PageDown step through the "
+    "collection. A file over 16 MB shows its first 16 MB and says so.",
     accepts=["code", "text"],
     cost=ViewCost(web_views=1),
     defaults={"wrap": False, "minimap": True},
@@ -72,27 +69,18 @@ CODE_MANIFEST = ViewManifest(
             "minimap": {
                 "type": "boolean",
                 "default": True,
-                "description": "Show the minimap (the file in miniature on the right).",
+                "description": "Show the minimap.",
             },
             "lines": {
                 "type": "string",
                 "pattern": r"^\s*L?[1-9]\d*(\s*-\s*L?[1-9]\d*)?\s*$",
-                "description": "Lines to select and scroll to, '120-140' or '120' (1-based, "
-                "inclusive): how the agent points the user at code.",
+                "description": "Lines to select and show, '120-140' or '120' (1-based).",
             },
         },
         "additionalProperties": True,
     },
     example={
         "view": {"type": "code", "label": "main.py · src", "params": {"lines": "40-52"}},
-        "link": {
-            "kind": "intaker",
-            "scope": "pinned",
-            "source": {"view": "project", "port": "all_files"},
-            "target": {"view": "coda", "port": "data"},
-            "params": {"sources": ["src/main.py"]},
-            "summary": {"sentence": "The code view shows src/main.py at lines 40-52."},
-        },
     },
 )
 CODE_PLUGIN = PluginManifest(name="app-code", version="0.1.0", views=[CODE_MANIFEST])
