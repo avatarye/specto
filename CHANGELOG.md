@@ -53,7 +53,7 @@ the release and move on their own schedule.
   selection's properties. Selection works both ways; a double-click or F frames. Without
   WebGL the panels still work and health says why. The shared web navigation (viewnav.js)
   gains the usd view's orbit mode, opt-in; the 3d view is unchanged.
-- Source files open in a new read-only `code` view (ADR 0036): Python, C/C++, C#, Rust,
+- Source files open in a new read-only `code` view (ADR 0035): Python, C/C++, C#, Rust,
   Go, JS/TS, Lua, GLSL/HLSL/WGSL, shell, SQL, YAML/TOML/INI, Dockerfile, Makefile/CMake,
   USDA, diffs, logs and the other languages Monaco knows, with highlighting, line
   numbers, folding, find, go to line, a minimap and word wrap. Plain text (`.txt`,

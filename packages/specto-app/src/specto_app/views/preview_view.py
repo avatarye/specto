@@ -68,7 +68,7 @@ RENDERER_BY_KIND: dict[str, str] = {
     "markdown": "markdown",
     "json": "json",
     "geojson": "json",
-    # source and plain text: the code view's renderer (ADR 0036)
+    # source and plain text: the code view's renderer (ADR 0035)
     "code": "code",
     "text": "code",
 }

@@ -1,4 +1,4 @@
-// The code view's page (ADR 0036) under node: what it builds from the host's `item`
+// The code view's page (ADR 0035) under node: what it builds from the host's `item`
 // (the language, the decoded text, the footer's facts, the large-file notice), the
 // lines it selects for `select` / `reveal`, the lines the user selects going back as
 // `select {from, to}`, and the wrap / minimap params. Run by pytest through

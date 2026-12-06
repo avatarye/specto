@@ -154,7 +154,7 @@ The cheap half of a reader: it decides whether it can handle a file and says whi
 _Avoid_: reader, detector, sniffer
 
 **Source file**:
-A file of the `code` data kind: program source, a shader, a script, a build or configuration file, a diff (ADR 0036). Its locator knows it by extension or, for a file without one (`Dockerfile`, `Makefile`), by its whole name; it is text too, so every view that reads text reads it.
+A file of the `code` data kind: program source, a shader, a script, a build or configuration file, a diff (ADR 0035). Its locator knows it by extension or, for a file without one (`Dockerfile`, `Makefile`), by its whole name; it is text too, so every view that reads text reads it.
 _Avoid_: code file (in prose), script (a script is one kind of source file)
 
 **Decoder**:
@@ -236,11 +236,11 @@ A view type (`text`, viewer role) showing one short text the canvas document car
 _Avoid_: note (that is a scratch pad page), message view, placeholder
 
 **Code view**:
-A view type (`code`, viewer role) showing one source file or plain-text file of its collection read-only in Monaco: highlighting, line numbers, folding, find, minimap, go to line, word wrap. A file over 16 MB shows its head and says so. Nothing is ever written to the file (ADR 0036).
+A view type (`code`, viewer role) showing one source file or plain-text file of its collection read-only in Monaco: highlighting, line numbers, folding, find, minimap, go to line, word wrap. A file over 16 MB shows its head and says so. Nothing is ever written to the file (ADR 0035).
 _Avoid_: editor, source viewer, text view (that is the "Not supported" view)
 
 **Line key**:
-A selection key that names lines of an item: `<item key>#L<a>-L<b>`, or `<item key>#L<a>` for one line, 1-based and inclusive. What the code view sends out for the lines the user selects and what it selects for a selection it receives; the agent's way to point at code in `params.lines` (ADR 0036).
+A selection key that names lines of an item: `<item key>#L<a>-L<b>`, or `<item key>#L<a>` for one line, 1-based and inclusive. What the code view sends out for the lines the user selects and what it selects for a selection it receives; the agent's way to point at code in `params.lines` (ADR 0035).
 _Avoid_: line range (in keys), anchor, permalink
 
 **URDF view**:

@@ -1,4 +1,4 @@
-"""The code view's pure helpers (ADR 0036): a file's language, its encoding and line
+"""The code view's pure helpers (ADR 0035): a file's language, its encoding and line
 endings sniffed from its first bytes, its line count, and the line-range selection key
 ``<item key>#L<a>-L<b>``."""
 

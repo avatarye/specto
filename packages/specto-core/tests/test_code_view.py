@@ -1,4 +1,4 @@
-"""The code view's vocabulary in core (ADR 0036): the ``code`` data kind behind the
+"""The code view's vocabulary in core (ADR 0035): the ``code`` data kind behind the
 ``@code`` screener alias, file names a locator knows without an extension (a
 ``Dockerfile``, a ``Makefile``), the view type (role viewer), its ports, and the dedicated
 view a double-click on a source file opens (ADR 0023). Its manifest is the app's, as the

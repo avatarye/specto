@@ -1,4 +1,4 @@
-"""What the code view (ADR 0036) knows about a source file before the page sees it, with
+"""What the code view (ADR 0035) knows about a source file before the page sees it, with
 no Qt: its language (a Monaco language id, by extension, whole name or shebang), its
 encoding and line endings sniffed from its first bytes, its line count, and the
 line-range selection key ``<item key>#L<a>-L<b>``.

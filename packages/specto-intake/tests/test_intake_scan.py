@@ -231,7 +231,7 @@ def test_whole_run_with_namespaced_sources_and_meta():
 
 
 def test_source_files_scan_as_code_by_extension_or_by_name(tmp_path: Path):
-    """ADR 0036: a source file counts under the code kind, a Dockerfile or Makefile (no
+    """ADR 0035: a source file counts under the code kind, a Dockerfile or Makefile (no
     extension) by its name; the @code alias screens both."""
     for rel in ("src/main.py", "src/lib.rs", "docker/Dockerfile", "Makefile", "notes.bin"):
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)

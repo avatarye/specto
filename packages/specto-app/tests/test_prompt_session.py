@@ -352,7 +352,7 @@ def cards_of(ref: str) -> dict[str, dict]:
 #: param, the guidance in describe), the defaults folded into the param lines and the
 #: ports without their propagation bring it to about 17.5k, leaving room for the URDF
 #: view's card (about 1.8k) and little else. The code view's card (0.6k, its detail in
-#: describe) raised it to 20500 (ADR 0036): main sat at 19.47k with nothing left to cut
+#: describe) raised it to 20500 (ADR 0035): main sat at 19.47k with nothing left to cut
 #: that an agent does not use to pick a view
 REFERENCE_BUDGET = 20500
 

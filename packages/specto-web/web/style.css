@@ -59,7 +59,7 @@ button.quiet:focus-visible { outline: 2px solid var(--color-accent); outline-off
 .seg button.quiet { border-radius: var(--metric-radius-inner); }
 .seg button.quiet.on { background: var(--color-surface); color: var(--color-text); box-shadow: 0 1px 2px rgba(60,48,30,.12); }
 #editor { flex: 1; min-height: 0; }
-/* a line over the code view's editor: a large file shows its head (ADR 0036) */
+/* a line over the code view's editor: a large file shows its head (ADR 0035) */
 .notice { flex: none; padding: 3px 10px; font-size: 11px; color: var(--color-text-muted); background: var(--color-surface-alt); border-bottom: 1px solid var(--color-border); }
 .footer-info { color: var(--color-text-muted); flex: none; margin-left: 8px; white-space: nowrap; }
 /* the changeset summary: one line per touched object, coloured by its op */
