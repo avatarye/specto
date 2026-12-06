@@ -169,8 +169,8 @@
     reportSoon();
   }
 
-  /** @param {string} text @param {any} item */
-  function setText(text, item) {
+  /** @param {string} text @param {any} item @param {number | null} [keepTop] */
+  function setText(text, item, keepTop) {
     $("empty").classList.add("hidden");
     $("editor").classList.remove("hidden");
     const known = monacoNs.languages.getLanguages().some(function (l) { return l.id === item.language; });
@@ -179,7 +179,8 @@
     setFolded(false);
     sentLines = "";
     if (item.select) selectLines(item.select);
-    else editor.setScrollTop(0);
+    if (typeof keepTop === "number") editor.setScrollTop(keepTop);
+    else if (!item.select) editor.setScrollTop(0);
     editor.layout();
     setError("");
     document.title = "Code " + item.key;
@@ -198,14 +199,15 @@
     }
     const inline = typeof item.text === "string";
     if (!item.url && !inline) {
-      // not in the collection, a binary file, no text part: say so, keep what is shown
+      // a binary file replaces what is shown (error); not in the collection or no text
+      // part keeps it, and the host's health says warn (a page cannot set warn)
       if (item.binary) {
         current = null;
         footer.setName(item.file || item.key, item.key);
         info.textContent = "";
         showEmpty("Binary file<br><small><code>" + (item.file || item.key) + "</code> is not text</small>");
+        setError(item.reason || "a binary file");
       }
-      setError(item.reason || "no text part for this item");
       reportSoon();
       return;
     }
@@ -216,6 +218,8 @@
       reportSoon();
       return;
     }
+    // the same file changed on disk: its new text keeps the scroll position
+    const keepTop = current && current.key === item.key && editor ? editor.getScrollTop() : null;
     current = item;
     footer.setName(item.file || item.key, item.key);
     setInfo(item);
@@ -232,7 +236,7 @@
     text.then(function (t) {
       if (seq !== fetchSeq) return;   // a newer item arrived while fetching
       if (!monacoNs) throw new Error("Monaco not loaded");
-      setText(t, item);
+      setText(t, item, keepTop);
     }).catch(function (e) {
       setError(e.message);
     });

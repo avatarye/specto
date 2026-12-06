@@ -152,3 +152,87 @@ def test_a_file_without_an_extension_comes_inline_and_a_binary_file_is_refused(t
     h2.flush()
     item = sink2.last("item")
     assert item["url"] is None and item.get("binary") is True and "binary" in item["reason"], item
+
+
+def three_files(tmp_path: Path, middle: bytes = b"print('b')\n"):
+    engine, proj = new_engine(tmp_path, frames=1)
+    (proj.root / "src").mkdir()
+    (proj.root / "src" / "a.py").write_text(SOURCE)
+    (proj.root / "src" / "b.py").write_bytes(middle)
+    (proj.root / "src" / "c.py").write_text("print('c')\n")
+    reg = registry(engine)
+    return engine, proj, reg
+
+
+def key_of(h, name: str) -> str:
+    return next(k for k, it in h.items.items() if any(p.endswith(name) for p in dict(it.parts).values()))
+
+
+def test_stepping_moves_past_a_binary_file(tmp_path: Path):
+    engine, _proj, reg = three_files(tmp_path, middle=b"\x00\x01 binary")
+    h = reg.host(compose(engine, ["src/a.py", "src/b.py", "src/c.py"]))
+    Sink(h.bridge)
+    h.bridge.ready()
+    keys = h.step_keys()
+    assert keys[0] == key_of(h, "a.py") and len(keys) == 3
+    assert h.step_item(1) == 1  # the binary file: refused, but the step lands on it
+    assert h.step_item(1) == 2  # and the next step moves on
+    assert h.current_key == keys[2]
+
+
+def test_the_lines_param_selects_only_in_the_file_it_was_set_for(tmp_path: Path):
+    engine, _proj, reg = three_files(tmp_path)
+    h = reg.host(compose(engine, ["src/a.py", "src/b.py", "src/c.py"], params={"lines": "4-6"}))
+    sink = Sink(h.bridge)
+    h.bridge.ready()
+    h.flush()
+    assert sink.last("item")["select"] == [4, 6]
+    other = key_of(h, "c.py")
+    h.receive("selection", Selection(keys=[other], last=other))
+    h.flush()
+    assert sink.last("item")["key"] == other and sink.last("item")["select"] is None
+
+
+def test_the_same_file_coming_again_keeps_its_selected_lines(tmp_path: Path):
+    engine, proj, reg = three_files(tmp_path)
+    h = reg.host(compose(engine, ["src/a.py"]))
+    sink = Sink(h.bridge)
+    h.bridge.ready()
+    key = h.current_key
+    h.bridge.send("select", json.dumps({"from": 8, "to": 9}))
+    (proj.root / "src" / "a.py").write_text(SOURCE + "# edited\n")  # the agent edits it
+    h.show_key(key)  # what a refreshed collection does with the shown item
+    h.flush()
+    assert sink.last("item")["select"] == [8, 9] and h.snapshot()["selection"] == f"{key}#L8-L9"
+
+
+def test_a_files_facts_are_read_once_until_it_changes(tmp_path: Path, monkeypatch):
+    engine, proj, reg = three_files(tmp_path)
+    counted: list[str] = []
+    real = code_view.count_lines
+    monkeypatch.setattr(code_view, "count_lines", lambda p, eol: counted.append(p) or real(p, eol))
+    h = reg.host(compose(engine, ["src/a.py"]))
+    Sink(h.bridge)
+    h.bridge.ready()
+    key = h.current_key
+    for lines in ((1, 2), (3, 4), None):
+        h.show_key(key, lines)
+    assert len(counted) == 1
+    (proj.root / "src" / "a.py").write_text(SOURCE + "# a longer file now\n")
+    h.show_key(key)
+    assert len(counted) == 2 and h.facts["lines"] == 41
+
+
+def test_a_refused_key_does_not_replace_the_shown_file_on_a_page_reload(tmp_path: Path):
+    engine, _proj, reg = three_files(tmp_path)
+    h = reg.host(compose(engine, ["src/a.py"]))
+    sink = Sink(h.bridge)
+    h.bridge.ready()
+    good = h.current_key
+    h.receive("selection", Selection(keys=["nope"], last="nope"))
+    h.flush()
+    assert "not in the collection" in sink.last("item")["reason"]
+    assert h.snapshot()["health"]["status"] == "warn"
+    h.bridge.ready()  # the page reloads
+    h.flush()
+    assert sink.last("item")["key"] == good and sink.last("item")["url"]

@@ -76,3 +76,14 @@ def test_a_double_click_on_a_source_or_plain_text_file_opens_a_code_view():
     (feed,) = [ln for ln in doc["links"].values() if ln["target"]["view"] == opened.view]
     assert (feed["kind"], feed["scope"]) == ("intaker", "pinned")
     assert feed["target"]["port"] == "data" and feed["params"]["sources"] == ["src/main.py"]
+
+
+def test_a_dotfile_name_has_the_same_kinds_in_core_and_the_intake():
+    from specto_core.kinds import default_plugins
+
+    reg = default_plugins()
+    for name in (".gitignore", ".dockerignore", ".editorconfig"):
+        kinds = reg.kinds_for_path(f"repo/{name}")
+        assert "code" in kinds, (name, kinds)
+        assert kinds == reg.ext_kinds()[name], name
+    assert reg.kinds_for_path("src/main.py") == reg.ext_kinds()[".py"]

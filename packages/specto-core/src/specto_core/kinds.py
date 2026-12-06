@@ -394,7 +394,8 @@ class PluginRegistry:
         """The kinds of ``path`` by its extension; a file without one (``Dockerfile``)
         by its whole name (``LocatorManifest.names``)."""
         key = kind_key(path)
-        if key.startswith("."):
+        name = path.replace("\\", "/").rsplit("/", 1)[-1].lower()
+        if key != name:  # an extension (``.py``); a dotfile (``.gitignore``) is a name
             return self.kinds_for_extension(key)
         out: list[DataKind] = []
         for lo in sorted(self._locators.values(), key=lambda m: -m.priority):

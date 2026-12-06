@@ -98,12 +98,29 @@ def parse_lines_param(value: Any) -> tuple[int, int] | None:
     return min(a, b), max(a, b)
 
 
+#: ``source_facts`` by (path, mtime_ns, size): a file is read and counted once until it
+#: changes (a selection in or a page reload shows the same file again)
+_FACTS: dict[tuple[str, int, int], dict[str, Any]] = {}
+_FACTS_MAX = 64
+
+
 def source_facts(path: str) -> dict[str, Any]:
+    st = os.stat(path)
+    cache_key = (path, st.st_mtime_ns, st.st_size)
+    hit = _FACTS.get(cache_key)
+    if hit is None:
+        hit = _read_facts(path, st)
+        if len(_FACTS) >= _FACTS_MAX:
+            _FACTS.pop(next(iter(_FACTS)))
+        _FACTS[cache_key] = hit
+    return dict(hit)
+
+
+def _read_facts(path: str, st: os.stat_result) -> dict[str, Any]:
     """What the page and ``snap`` need of the file at ``path``: ``language``,
     ``encoding``, ``bom``, ``eol``, ``binary``, ``bytes``, ``lines`` (None for a UTF-16
     or very large file) and ``truncated`` (``{shown_bytes, total_bytes}`` past
     ``MAX_SHOWN_BYTES``, else None)."""
-    st = os.stat(path)
     size = st.st_size
     with open(path, "rb") as f:
         head = f.read(SNIFF_BYTES)
@@ -134,7 +151,10 @@ class CodeViewHost(JsonViewHost):
         self.selected: tuple[int, int] | None = None  # the lines selected, user or outside
         self._reveal: tuple[int, int] | None = None  # lines a selection in asked for
         self._lines_param = parse_lines_param(self._param("lines"))
-        self._asked: str | None = None  # the last key asked for, shown or refused
+        #: the lines param applies to the first file shown after it was set, not to
+        #: every file picked later (False once used)
+        self._lines_pending = self._lines_param is not None
+        self._asked: str | None = None  # a binary file the page was last told about
 
     def _param(self, name: str) -> Any:
         try:
@@ -195,10 +215,14 @@ class CodeViewHost(JsonViewHost):
             payload["text"] = data.decode(str(facts["encoding"]), errors="replace").lstrip("﻿")
         return payload
 
-    def show_key(self, key: str | None, lines: tuple[int, int] | None = None) -> dict[str, Any]:
-        """Show ``key`` (None: nothing) with ``lines`` selected and revealed (None: the
-        ``lines`` param when the item is new to the view, else none)."""
-        self._asked = key
+    def show_key(
+        self, key: str | None, lines: tuple[int, int] | None = None, *, keep: bool = True
+    ) -> dict[str, Any]:
+        """Show ``key`` (None: nothing) with ``lines`` selected and revealed. Without
+        ``lines``: the same file again keeps its selected lines (``keep``; a selection in
+        naming no lines clears them), a file new to the view takes the ``lines`` param
+        when it was set for it, else none."""
+        self._asked = None
         if key is None:
             self.current_key = self.current_url = self.current_path = None
             self.facts, self.selected = {}, None
@@ -208,17 +232,23 @@ class CodeViewHost(JsonViewHost):
             facts = payload.pop("_facts", None)
             shown = payload["url"] is not None or "text" in payload
             if shown:
-                if key != self.current_key and lines is None:
+                if lines is None and keep and key == self.current_key:
+                    lines = self.selected  # the same file again (a change): keep its lines
+                elif lines is None and self._lines_pending:
                     lines = self._lines_param
+                self._lines_pending = False
                 self.current_key, self.current_url = key, payload["url"]
                 self.current_path, self.facts = payload["path"], facts or {}
                 self.selected = lines
                 if facts and facts["binary"]:
                     self.selected = None
+            elif payload.get("binary"):
+                self._asked = key  # a page reload says so again
             payload["select"] = list(lines) if shown and lines else None
         self.notify("item", {k: v for k, v in payload.items() if k != "path"})
         if key is not None and (payload["url"] is None and "text" not in payload):
-            self.set_health("error" if payload.get("binary") else "ok", payload.get("reason", ""))
+            # a binary file replaces what was shown; another refusal keeps it (the page agrees)
+            self.set_health("error" if payload.get("binary") else "warn", payload.get("reason", ""))
         self.sync_step()
         return payload
 
@@ -235,6 +265,11 @@ class CodeViewHost(JsonViewHost):
     def show_step(self, key: str) -> bool:
         self._wanted_key = key
         p = self.show_key(key)
+        if p.get("binary"):
+            # refused, but the step lands on it, so the next step moves on past it
+            self.current_key, self.current_url, self.current_path = key, None, None
+            self.facts, self.selected = {}, None
+            return True
         return p["url"] is not None or "text" in p
 
     # -- ports --------------------------------------------------------------------------------
@@ -246,7 +281,7 @@ class CodeViewHost(JsonViewHost):
                 return
             key, lines = parse_line_key(picked)
             self._wanted_key = key
-            self.show_key(key, lines)
+            self.show_key(key, lines, keep=False)
             return
         super().receive(port, value)
 
@@ -254,6 +289,7 @@ class CodeViewHost(JsonViewHost):
         lines = parse_lines_param(params.get("lines"))
         if lines != self._lines_param:
             self._lines_param = lines
+            self._lines_pending = lines is not None and self.current_key is None
             if lines is not None and self.current_key is not None:
                 self.selected = lines
                 self.notify("reveal", {"select": list(lines)})
