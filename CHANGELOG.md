@@ -15,6 +15,9 @@ the release and move on their own schedule.
 
 ## Unreleased
 
+- `--agent auto` takes Claude Code when the installed Copilot CLI speaks a protocol
+  Specto's Copilot SDK does not (Copilot CLI 1.0.117 with SDK 1.0.34): before, the window
+  chose Copilot and every turn failed with "SDK protocol version mismatch".
 - `SPECTO_AGENT=claude` (or `copilot`, `auto`) sets this machine's default agent for
   every window it opens; `--agent` still wins.
 - The window's agent defaults to `--agent auto`: GitHub Copilot when it is installed,

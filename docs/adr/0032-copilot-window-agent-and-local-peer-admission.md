@@ -27,6 +27,9 @@ contracts do not change.
 - Amended 2026-12-13: `SPECTO_AGENT` (`auto`, `copilot` or `claude`) sets a machine's
   default in place of `auto`, for a machine whose Copilot should not run Specto's agent;
   an explicit `--agent` still wins.
+- Amended 2026-12-13: a Copilot CLI whose protocol the pinned SDK does not speak counts
+  as not installed. A short handshake, cached per CLI build and SDK version, finds out;
+  `auto` then takes Claude Code, and `--agent copilot` shows the mismatch on the icon.
 - Only source-qualified Specto custom tools are available. No shell, file editor,
   built-in MCP tools, implicit project/home instructions, repository file hooks or memory are
   enabled. Project `.claude/` and `.specto/` skills are loaded as text; their slash

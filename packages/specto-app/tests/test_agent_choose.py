@@ -27,6 +27,7 @@ def sdks(monkeypatch):
     """Both SDKs import unless a test says otherwise."""
     present = {"copilot": True, "claude_agent_sdk": True}
     monkeypatch.setattr(choose, "_sdk", lambda package: present[package])
+    monkeypatch.setattr(choose, "_handshake", lambda cli: "")  # no real CLI starts
     return present
 
 
@@ -89,3 +90,45 @@ def test_specto_agent_env_sets_the_default_agent(monkeypatch):
     assert build_parser().parse_args(["--agent", "copilot"]).agent == "copilot"
     monkeypatch.setenv("SPECTO_AGENT", "  ")
     assert build_parser().parse_args([]).agent == "auto"
+
+
+MISMATCH = "SDK protocol version mismatch: SDK supports versions 3-3, but server reports version 4"
+
+
+def test_auto_falls_back_to_claude_when_copilot_speaks_another_protocol(
+    tmp_path, sdks, monkeypatch
+):
+    env = env_with(tmp_path / "a", tmp_path / "b")
+    tool(tmp_path / "a", "copilot")
+    tool(tmp_path / "b", "claude")
+    monkeypatch.setattr(choose, "_handshake", lambda cli: MISMATCH)
+    monkeypatch.setenv("SPECTO_CACHE_DIR", str(tmp_path / "cache"))
+    assert choose.choose("auto", env) == ("claude", "")
+    provider, why = choose.choose("copilot", env)
+    assert provider == "copilot" and "protocol" in why and "Claude Code" in why
+
+
+def test_the_handshake_result_is_cached_per_cli_build(tmp_path, sdks, monkeypatch):
+    env = env_with(tmp_path / "a")
+    cli = tool(tmp_path / "a", "copilot")
+    calls = []
+    monkeypatch.setattr(choose, "_handshake", lambda c: calls.append(c) or MISMATCH)
+    monkeypatch.setenv("SPECTO_CACHE_DIR", str(tmp_path / "cache"))
+    assert choose.missing("copilot", env) and choose.missing("copilot", env)
+    assert len(calls) == 1
+    cli.write_text("#!/bin/sh\n# a new build\n", encoding="utf-8")  # size changes
+    monkeypatch.setattr(choose, "_handshake", lambda c: calls.append(c) or "")
+    assert choose.missing("copilot", env) == ""
+    assert len(calls) == 2
+
+
+def test_an_unclear_handshake_does_not_block_copilot_or_get_cached(tmp_path, sdks, monkeypatch):
+    """A timeout or sign-in problem is not a protocol mismatch: Copilot is still chosen
+    (its own error shows on the icon) and the next window asks again."""
+    env = env_with(tmp_path / "a")
+    tool(tmp_path / "a", "copilot")
+    calls = []
+    monkeypatch.setattr(choose, "_handshake", lambda c: calls.append(c) or None)
+    monkeypatch.setenv("SPECTO_CACHE_DIR", str(tmp_path / "cache"))
+    assert choose.missing("copilot", env) == "" and choose.missing("copilot", env) == ""
+    assert len(calls) == 2
