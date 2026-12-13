@@ -76,3 +76,16 @@ def test_an_explicit_provider_never_falls_back(tmp_path, sdks):
     provider, why = choose.choose("copilot", env_with(tmp_path))
     assert provider == "copilot" and "Copilot CLI is not installed" in why
     assert choose.choose("claude", env_with(tmp_path)) == ("claude", "")
+
+
+def test_specto_agent_env_sets_the_default_agent(monkeypatch):
+    """SPECTO_AGENT is the machine's default for --agent; the flag still wins."""
+    from specto_app.main import build_parser
+
+    monkeypatch.delenv("SPECTO_AGENT", raising=False)
+    assert build_parser().parse_args([]).agent == "auto"
+    monkeypatch.setenv("SPECTO_AGENT", "claude")
+    assert build_parser().parse_args([]).agent == "claude"
+    assert build_parser().parse_args(["--agent", "copilot"]).agent == "copilot"
+    monkeypatch.setenv("SPECTO_AGENT", "  ")
+    assert build_parser().parse_args([]).agent == "auto"

@@ -15,6 +15,8 @@ the release and move on their own schedule.
 
 ## Unreleased
 
+- `SPECTO_AGENT=claude` (or `copilot`, `auto`) sets this machine's default agent for
+  every window it opens; `--agent` still wins.
 - The window's agent defaults to `--agent auto`: GitHub Copilot when it is installed,
   else Claude Code, else none, with the agent icon in error saying neither is installed
   (ADR 0032, amended). Before, Copilot was the only default and a machine without it

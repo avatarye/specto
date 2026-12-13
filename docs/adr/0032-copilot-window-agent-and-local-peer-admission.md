@@ -24,6 +24,9 @@ contracts do not change.
   SDK's bundled CLI does not count unless `SPECTO_AGENT_CLI=bundled`). With neither
   installed, the agent icon starts in error saying so, and the window still opens as
   a viewer. An explicit `--agent copilot` or `--agent claude` never falls back.
+- Amended 2026-12-13: `SPECTO_AGENT` (`auto`, `copilot` or `claude`) sets a machine's
+  default in place of `auto`, for a machine whose Copilot should not run Specto's agent;
+  an explicit `--agent` still wins.
 - Only source-qualified Specto custom tools are available. No shell, file editor,
   built-in MCP tools, implicit project/home instructions, repository file hooks or memory are
   enabled. Project `.claude/` and `.specto/` skills are loaded as text; their slash

@@ -35,11 +35,11 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--offscreen", action="store_true", help="offscreen platform (tests)")
     ap.add_argument(
         "--agent",
-        default="auto",
+        default=os.environ.get("SPECTO_AGENT", "").strip() or "auto",
         metavar="SPEC",
         help="the window's agent (the S icon): auto (default: GitHub Copilot when installed, "
         "else Claude Code, else none), copilot, claude, or scripted:<script.json> (a "
-        "scripted agent, GUI flows)",
+        "scripted agent, GUI flows); SPECTO_AGENT sets this machine's default",
     )
     ap.add_argument(
         "--test-driver",
