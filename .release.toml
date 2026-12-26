@@ -1,0 +1,62 @@
+# Release facts for the fabrico-release skill. The procedure and the semver rule are in
+# CHANGELOG.md (Versioning); the merge flow is docs/agents/workflow.md.
+
+merge_policy = "pr"  # the release commit goes through a PR and the lead's merge
+
+version_files = [
+  { path = "pyproject.toml", tool = "uv" },  # also runs uv lock
+  { path = "packages/specto-app/pyproject.toml", tool = "uv" },
+  { path = "packages/specto-cli/pyproject.toml", tool = "uv" },
+  { path = "packages/specto-core/pyproject.toml", tool = "uv" },
+  { path = "packages/specto-intake/pyproject.toml", tool = "uv" },
+  { path = "packages/specto-mcp/pyproject.toml", tool = "uv" },
+  { path = "packages/specto-plugin/pyproject.toml", tool = "uv" },
+  { path = "packages/specto-readers/pyproject.toml", tool = "uv" },
+  { path = "packages/specto-sdk/pyproject.toml", tool = "uv" },
+  { path = "packages/specto-web/pyproject.toml", tool = "uv" },
+  { path = "packages/specto-app/src/specto_app/__init__.py", tool = "edit" },
+  { path = "packages/specto-cli/src/specto_cli/__init__.py", tool = "edit" },
+  { path = "packages/specto-core/src/specto_core/__init__.py", tool = "edit" },
+  { path = "packages/specto-intake/src/specto_intake/__init__.py", tool = "edit" },
+  { path = "packages/specto-mcp/src/specto_mcp/__init__.py", tool = "edit" },
+  { path = "packages/specto-mcp/src/specto_mcp/server.py", tool = "edit" },  # MCPServer(version=...)
+  { path = "packages/specto-readers/src/specto_readers/__init__.py", tool = "edit" },
+  { path = "packages/specto-sdk/src/specto_sdk/__init__.py", tool = "edit" },
+  { path = "packages/specto-web/src/specto_web/__init__.py", tool = "edit" },
+  { path = "packages/specto-plugin/src/specto_plugin/marketplace/specto/.claude-plugin/plugin.json", tool = "edit" },
+  { path = "packages/specto-web/package.json", tool = "npm", cwd = "packages/specto-web" },  # also its package-lock.json
+]
+
+version_exclude = [
+  "packages/specto-app/src/specto_app/views/*.py:PluginManifest",  # per-plugin versions move on their own
+  "DESIGN.md:history",  # prose naming the 0.2.0 release
+  "README.md:history",
+  "docs/adr/*.md:history",
+]
+
+# Any change here since the last tag: at least minor.
+api_files = [
+  "packages/specto-sdk/src/specto_sdk/api-info.json",
+  "packages/specto-core/src/specto_core/schema.py",
+  "docs/contracts.md",
+]
+minor_paths = [".specto/"]
+
+checks = [
+  "uv sync",
+  "uv run pytest",
+  "uv run python tools/gui_flows/v2_suite.py --work /tmp/specto-release-gui --tier offscreen",
+  "uv run python tools/gen_api.py --check",
+  "uv run python tools/build_qml_shaders.py --check",
+  "uv run python packages/specto-web/build.py --check",
+]
+known_failures = []
+version_check = "uv run specto --version"
+
+# No installer yet (SPEC-24): the global CLI is an editable install of the checkout.
+install = "uv tool install --reinstall --editable packages/specto-cli"
+
+[autopilot]
+install = false
+deploy = false
+delete_remote_branches = false
